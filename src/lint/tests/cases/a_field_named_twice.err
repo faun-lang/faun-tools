@@ -1,0 +1,26 @@
+lint: this field names `x` twice
+ --> a_field_named_twice.fn:4:17
+  |
+4 | point(x, y) -> {x: x, y: y}
+  |                 ^^^^
+  |
+  = help: write `x`
+
+lint: this field names `x` twice
+ --> a_field_named_twice.fn:7:18
+  |
+7 | moved(at, x) -> {x: x, *at}
+  |                  ^^^^
+  |
+  = help: write `x`
+
+lint: this field names `x` twice
+  --> a_field_named_twice.fn:10:9
+   |
+10 | across({x: x, y: _}) -> x
+   |         ^^^^
+   |
+   = help: write `x`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all

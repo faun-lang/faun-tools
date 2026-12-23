@@ -1,0 +1,18 @@
+lint: this string only splices a `Str`
+ --> a_string_of_one_splice.fn:4:19
+  |
+4 | greeting(name) -> "${name.trim()}"
+  |                   ^^^^^^^^^^^^^^^^
+  |
+  = help: write `name.trim()`
+
+lint: this splice calls `inspect` itself
+ --> a_string_of_one_splice.fn:7:29
+  |
+7 | described(n, names) -> "${n.inspect()} of ${names.inspect()}"
+  |                             ^^^^^^^
+  |
+  = help: remove the call
+
+error: the package has 2 lints
+  = help: pass `--fix` to fix all

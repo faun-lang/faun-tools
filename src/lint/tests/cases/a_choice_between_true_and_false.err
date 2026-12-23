@@ -1,0 +1,34 @@
+lint: this `if` returns what its condition is
+ --> a_choice_between_true_and_false.fn:4:12
+  |
+4 | even(n) -> if n % 2 == 0 then True else False
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `n % 2 == 0`
+
+lint: this `if` returns what its condition is
+ --> a_choice_between_true_and_false.fn:7:11
+  |
+7 | odd(n) -> if n % 2 == 0 then False else True
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `!(n % 2 == 0)`
+
+lint: these arms return whether a pattern matches
+  --> a_choice_between_true_and_false.fn:10:13
+   |
+10 | found(r) -> r is (
+   |             ^^^^^^
+   |
+   = help: write `r is Ok(_)`
+
+lint: these arms return whether a pattern matches
+  --> a_choice_between_true_and_false.fn:16:15
+   |
+16 | missing(r) -> r is (
+   |               ^^^^^^
+   |
+   = help: write `!(r is (Ok(_) | Error(Closed)))`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

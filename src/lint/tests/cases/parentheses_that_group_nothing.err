@@ -1,0 +1,50 @@
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:4:24
+  |
+4 | area(width, height) -> (width) * (height.add(1))
+  |                        ^^^^^^^
+  |
+  = help: write `width`
+
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:4:34
+  |
+4 | area(width, height) -> (width) * (height.add(1))
+  |                                  ^^^^^^^^^^^^^^^
+  |
+  = help: write `height.add(1)`
+
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:7:19
+  |
+7 | larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+  |                   ^^^
+  |
+  = help: write `a`
+
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:7:32
+  |
+7 | larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+  |                                ^^^^^
+  |
+  = help: write `a`
+
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:7:51
+  |
+7 | larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+  |                                                   ^^^^^^^
+  |
+  = help: write `b * 2`
+
+lint: these parentheses group nothing
+ --> parentheses_that_group_nothing.fn:7:60
+  |
+7 | larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+  |                                                            ^^^
+  |
+  = help: write `3`
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix all

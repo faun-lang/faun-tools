@@ -1,0 +1,42 @@
+lint: this lambda only calls `twice`
+  --> a_lambda_that_only_calls.fn:10:21
+   |
+10 | sizes(ns) -> ns.map(|n| twice(n))
+   |                     ^^^^^^^^^^^^
+   |
+   = help: pass the function: `twice`
+
+lint: this lambda only reads its argument
+  --> a_lambda_that_only_calls.fn:13:29
+   |
+13 | lengths(words) -> words.map(|word| word.trim().size())
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write a section: `.trim().size()`
+
+lint: this lambda only calls `Seen`
+  --> a_lambda_that_only_calls.fn:16:22
+   |
+16 | marked(ns) -> ns.map(|n| Seen(n))
+   |                      ^^^^^^^^^^^
+   |
+   = help: pass the function: `Seen`
+
+lint: this lambda only reads its argument
+  --> a_lambda_that_only_calls.fn:19:29
+   |
+19 | named(people) -> people.map(|person| person.name)
+   |                             ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write a section: `.name`
+
+lint: this lambda only calls `U8.wrap`
+  --> a_lambda_that_only_calls.fn:22:23
+   |
+22 | wrapped(ns) -> ns.map(|n| U8.wrap(n))
+   |                       ^^^^^^^^^^^^^^
+   |
+   = help: pass the function: `U8.wrap`
+
+error: the package has 5 lints
+  = help: pass `--fix` to fix all

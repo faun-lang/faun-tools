@@ -1,0 +1,34 @@
+lint: this test is compared with `True`
+ --> a_test_compared_with_a_boolean.fn:4:21
+  |
+4 | ready(on, count) -> on == True & (count > 0) != False
+  |                     ^^^^^^^^^^
+  |
+  = help: write `on`
+
+lint: this test is compared with `False`
+ --> a_test_compared_with_a_boolean.fn:4:34
+  |
+4 | ready(on, count) -> on == True & (count > 0) != False
+  |                                  ^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `(count > 0)`
+
+lint: this test is compared with `False`
+ --> a_test_compared_with_a_boolean.fn:7:20
+  |
+7 | off(counts, on) -> counts.any(|n| n > 3) == False | True != on
+  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `!counts.any(|n| n > 3)`
+
+lint: this test is compared with `True`
+ --> a_test_compared_with_a_boolean.fn:7:53
+  |
+7 | off(counts, on) -> counts.any(|n| n > 3) == False | True != on
+  |                                                     ^^^^^^^^^^
+  |
+  = help: write `!on`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

@@ -1,0 +1,14 @@
+export {point, moved, across, crossed}
+
+point : (Nat, Nat) -> {x: Nat, y: Nat}
+point(x, y) -> {x, y}
+
+moved : ({x: Nat, y: Nat}, Nat) -> {x: Nat, y: Nat}
+moved(at, x) -> {x, *at}
+
+across : {x: Nat, y: Nat} -> Nat
+across({x, y: _}) -> x
+
+# The names differ.
+crossed : {x: Nat, y: Nat} -> {x: Nat, y: Nat}
+crossed({x: y, y: x}) -> {x, y}

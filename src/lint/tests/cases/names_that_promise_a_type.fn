@@ -1,0 +1,31 @@
+export {Celsius, is_warm, has_digits, issue}
+
+Celsius : [Celsius(Int)].(
+  get_degrees : Celsius -> Int
+  get_degrees(Celsius(degrees)) -> degrees
+
+  as_kelvin : Celsius -> Int
+  as_kelvin(Celsius(degrees)) -> degrees + 273
+
+  from_int : Int -> Celsius
+  from_int(degrees) -> Celsius(degrees)
+
+  of_str : Str -> Result(Celsius, _)
+  of_str(text) -> Int.from_str(text).map(Celsius)
+
+  from_str : Str -> Result(Celsius, _)
+  from_str(text) -> of_str(text)
+
+  # A lookup, and not a property.
+  get_above : (Celsius, Int) -> Bool
+  get_above(Celsius(degrees), limit) -> degrees > limit
+)
+
+is_warm(Celsius(degrees)) -> if degrees > 20 then Yes else No
+
+# A test that may fail is still one.
+has_digits : List(U8) -> Result(Bool, _)
+has_digits(bytes) -> Str.from_utf8(bytes).map(|text| text.size() > 3)
+
+issue : Nat -> Nat
+issue(n) -> n

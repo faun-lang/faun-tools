@@ -1,0 +1,21 @@
+export {empty, full, blank, one}
+
+empty : List(Nat) -> Bool
+empty(ns) -> ns.is_empty()
+
+full : Map(Str, Nat) -> Bool
+full(counts) -> !counts.is_empty() & !counts.keys().is_empty()
+
+# A tray has no `is_empty`.
+Tray : [Tray(List(Nat))].(
+  size : Tray -> Nat
+  size(Tray(cups)) -> cups.size()
+)
+
+blank : Tray -> Bool
+blank(tray) -> tray.size() == 0
+
+one : List(Nat) -> Bool
+one(ns) -> ns.size() == 1
+
+expect [].size() == 0

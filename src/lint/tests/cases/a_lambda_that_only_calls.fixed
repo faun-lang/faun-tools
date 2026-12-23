@@ -1,0 +1,39 @@
+export {sizes, lengths, marked, wrapped, grown, named, added, swapped, waiting, nested}
+
+twice : Nat -> Nat
+twice(n) -> n * 2
+
+minus : (Nat, Nat) -> Nat
+minus(a, b) -> a - b
+
+sizes : List(Nat) -> List(Nat)
+sizes(ns) -> ns.map(twice)
+
+lengths : List(Str) -> List(Nat)
+lengths(words) -> words.map(.trim().size())
+
+marked : List(Nat) -> List([Seen(Nat)])
+marked(ns) -> ns.map(Seen)
+
+named : List({name: Str, age: Nat}) -> List(Str)
+named(people) -> people.map(.name)
+
+wrapped : List(Nat) -> List(U8)
+wrapped(ns) -> ns.map(U8.wrap)
+
+# Each of these does more than call.
+grown : (List(Nat), Nat) -> List(Nat)
+grown(ns, by) -> ns.map(|n| Nat.add(n, by)).map(|n| n.add(n))
+
+added : List(Nat) -> List(Nat)
+added(ns) -> ns.map(|n| n.add(1) * 2)
+
+swapped : List(Nat) -> Nat
+swapped(ns) -> ns.fold(0, |a, b| minus(b, a))
+
+# These read worse as sections.
+waiting : List({is_done: Bool}) -> List({is_done: Bool})
+waiting(jobs) -> jobs.keep_if(|job| !job.is_done)
+
+nested : List(List(Nat)) -> List(List(Nat))
+nested(rows) -> rows.map(|row| row.map(|n| n + 1))

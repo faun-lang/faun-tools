@@ -1,0 +1,42 @@
+lint: this `!` negates a `>=`
+ --> a_comparison_negated.fn:4:28
+  |
+4 | outside(at, start, end) -> !(at >= start) | !(at < end)
+  |                            ^^^^^^^^^^^^^^
+  |
+  = help: write `at < start`
+
+lint: this `!` negates a `<`
+ --> a_comparison_negated.fn:4:45
+  |
+4 | outside(at, start, end) -> !(at >= start) | !(at < end)
+  |                                             ^^^^^^^^^^^
+  |
+  = help: write `at >= end`
+
+lint: this `!` negates a `==`
+ --> a_comparison_negated.fn:7:23
+  |
+7 | unlike(a, b, both) -> !((a == b) == both) & !(!(a == b))
+  |                       ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `(a == b) != both`
+
+lint: this `!` negates a `==`
+ --> a_comparison_negated.fn:7:47
+  |
+7 | unlike(a, b, both) -> !((a == b) == both) & !(!(a == b))
+  |                                               ^^^^^^^^^
+  |
+  = help: write `a != b`
+
+lint: this `lt` of a `compare` has an operator
+  --> a_comparison_negated.fn:11:40
+   |
+11 | neither(a, b) -> !(a == 0 & b == 0) | !a.compare(b).lt()
+   |                                        ^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(a < b)`
+
+error: the package has 5 lints
+  = help: pass `--fix` to fix all

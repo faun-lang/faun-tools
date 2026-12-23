@@ -1,0 +1,23 @@
+export {parsed, same, shown, counted}
+
+parsed : Str -> Result(Nat, _)
+parsed(text) -> Ok(Nat.from_str(text)?)
+
+same : Result(Nat, Str) -> Result(Nat, Str)
+same(r) -> r is (
+  Ok(n) then Ok(n)
+  Error(reason) then Error(reason)
+)
+
+# These change the type or the value.
+shown : Result(Nat, Str) -> Result(Nat, Nat)
+shown(r) -> r is (
+  Ok(n) then Ok(n)
+  Error(reason) then Error(reason.size())
+)
+
+counted : Str -> Result(Nat, _)
+counted(text) -> (
+  n = Ok(Nat.from_str(text)?)
+  n.map(.add(1))
+)

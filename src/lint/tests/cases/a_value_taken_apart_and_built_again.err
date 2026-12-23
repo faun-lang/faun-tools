@@ -1,0 +1,18 @@
+lint: this `Ok` wraps what `?` unwraps
+ --> a_value_taken_apart_and_built_again.fn:4:17
+  |
+4 | parsed(text) -> Ok(Nat.from_str(text)?)
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `Nat.from_str(text)`
+
+lint: each arm returns the value it matches
+ --> a_value_taken_apart_and_built_again.fn:7:12
+  |
+7 | same(r) -> r is (
+  |            ^^^^^^
+  |
+  = help: write `r`
+
+error: the package has 2 lints
+  = help: pass `--fix` to fix all

@@ -1,0 +1,17 @@
+lint: this arm returns the error it matches
+ --> an_arm_that_returns_its_error.fn:6:3
+  |
+6 |   Error(reason) then Error(reason)
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: leave with `?`
+
+lint: this arm returns the error it matches
+  --> an_arm_that_returns_its_error.fn:12:5
+   |
+12 |     Error(reason) then Error(reason)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `map`
+
+error: the package has 2 lints

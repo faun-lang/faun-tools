@@ -1,0 +1,26 @@
+lint: this size is compared with 0
+ --> a_size_compared_with_zero.fn:4:14
+  |
+4 | empty(ns) -> ns.size() == 0
+  |              ^^^^^^^^^^^^^^
+  |
+  = help: write `ns.is_empty()`
+
+lint: this size is compared with 0
+ --> a_size_compared_with_zero.fn:7:17
+  |
+7 | full(counts) -> counts.size() > 0 & 0 != counts.keys().size()
+  |                 ^^^^^^^^^^^^^^^^^
+  |
+  = help: write `!counts.is_empty()`
+
+lint: this size is compared with 0
+ --> a_size_compared_with_zero.fn:7:37
+  |
+7 | full(counts) -> counts.size() > 0 & 0 != counts.keys().size()
+  |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `!counts.keys().is_empty()`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all

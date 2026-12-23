@@ -1,0 +1,14 @@
+export {closed, later, sorted, kept}
+
+closed : Bool -> Bool
+closed(open) -> !open
+
+later : (Nat, Nat) -> Bool
+later(a, b) -> a.add(1) > b
+
+# A section reads its argument with calls, and an order can be kept.
+sorted : (Str, Str) -> Bool
+sorted(a, b) -> (a.size().compare(b.size()) | a.compare(b)).le()
+
+kept : List(Bool) -> List(Bool)
+kept(flags) -> flags.keep_if(.not())

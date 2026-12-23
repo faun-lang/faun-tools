@@ -1,0 +1,14 @@
+export {outside, unlike}
+
+outside : (Nat, Nat, Nat) -> Bool
+outside(at, start, end) -> !(at >= start) | !(at < end)
+
+unlike : (Str, Str, Bool) -> Bool
+unlike(a, b, both) -> !((a == b) == both) & !(!(a == b))
+
+# No one operator says these.
+neither : (Nat, Nat) -> Bool
+neither(a, b) -> !(a == 0 & b == 0) | !a.compare(b).lt()
+
+expect neither(1, 0)
+expect !(1 == 2)

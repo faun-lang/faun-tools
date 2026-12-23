@@ -1,0 +1,22 @@
+export {area, larger, called, masked, negated, chosen}
+
+area : (Nat, Nat) -> Nat
+area(width, height) -> (width) * (height.add(1))
+
+larger : (Nat, Nat) -> Nat
+larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+
+# Without these the program changes, or is harder to read.
+called : {run: Nat, *} -> Nat
+called(op) -> (op.run + 1) * 2
+
+masked : (Nat, Nat) -> Bool
+masked(a, b) -> (a * b) + 1 == 7 | (a > 3 & b > 3)
+
+negated : Int -> Int
+negated(n) -> (-n).add(1)
+
+chosen : (Bool, Bool) -> Nat
+chosen(a, b) -> if (if a then b else a) then 1 else (
+  a.to_nat()
+)

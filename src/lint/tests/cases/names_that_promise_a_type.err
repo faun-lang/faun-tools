@@ -1,0 +1,33 @@
+lint: this property is named `get_`
+ --> names_that_promise_a_type.fn:4:3
+  |
+4 |   get_degrees : Celsius -> Int
+  |   ^^^^^^^^^^^
+  |
+  = help: name it `degrees`
+
+lint: this conversion is named `as_`
+ --> names_that_promise_a_type.fn:7:3
+  |
+7 |   as_kelvin : Celsius -> Int
+  |   ^^^^^^^^^
+  |
+  = help: name it `to_kelvin`
+
+lint: a name with `from_` returns a `Result`
+  --> names_that_promise_a_type.fn:10:3
+   |
+10 |   from_int : Int -> Celsius
+   |   ^^^^^^^^
+   |
+   = help: name it `of_int`
+
+lint: a name with `is_` returns a `Bool`
+  --> names_that_promise_a_type.fn:24:1
+   |
+24 | is_warm(Celsius(degrees)) -> if degrees > 20 then Yes else No
+   | ^^^^^^^
+   |
+   = help: name it for what it returns
+
+error: the package has 4 lints

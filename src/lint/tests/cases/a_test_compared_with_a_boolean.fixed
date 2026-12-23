@@ -1,0 +1,14 @@
+export {ready, off, same}
+
+ready : (Bool, Nat) -> Bool
+ready(on, count) -> on & (count > 0)
+
+off : (List(Nat), Bool) -> Bool
+off(counts, on) -> !counts.any(|n| n > 3) | !on
+
+# Two tests, neither written out.
+same : (Bool, Result(Bool, Str)) -> Bool
+same(on, found) -> on == (found == Ok(True))
+
+# An expectation shows what a call returns.
+expect off([], False) == True

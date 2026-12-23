@@ -1,0 +1,82 @@
+lint: this `map` then `flatten` is one method
+ --> calls_that_one_method_replaces.fn:4:23
+  |
+4 | words(lines) -> lines.map(.split(" ")).flatten()
+  |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: call `flat_map`
+
+lint: this `keep_if` then `size` is one method
+ --> calls_that_one_method_replaces.fn:8:4
+  |
+8 |   .keep_if(|n| n < 10)
+  |    ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: call `count`
+
+lint: this `find` then `is_ok` is one method
+  --> calls_that_one_method_replaces.fn:12:21
+   |
+12 | has_small(ns) -> ns.find(|n| n < 10).is_ok()
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `any`
+
+lint: this `sort` then `first` is one method
+  --> calls_that_one_method_replaces.fn:15:17
+   |
+15 | least(ns) -> ns.sort().first()
+   |                 ^^^^^^^^^^^^^^
+   |
+   = help: call `min`
+
+lint: this `reverse` then `first` is one method
+  --> calls_that_one_method_replaces.fn:18:16
+   |
+18 | last(ns) -> ns.reverse().first()
+   |                ^^^^^^^^^^^^^^^^^
+   |
+   = help: call `last`
+
+lint: this `any` has a method of its own
+  --> calls_that_one_method_replaces.fn:21:23
+   |
+21 | has(ns, wanted) -> ns.any(|n| n == wanted)
+   |                       ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `contains(wanted)`
+
+lint: this `fold` has a method of its own
+  --> calls_that_one_method_replaces.fn:24:17
+   |
+24 | total(ns) -> ns.fold(0, |sum, n| sum + n) + ns.fold(0, Nat.add)
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `sum()`
+
+lint: this `fold` has a method of its own
+  --> calls_that_one_method_replaces.fn:24:48
+   |
+24 | total(ns) -> ns.fold(0, |sum, n| sum + n) + ns.fold(0, Nat.add)
+   |                                                ^^^^^^^^^^^^^^^^
+   |
+   = help: write `sum()`
+
+lint: this `map_error` has a method of its own
+  --> calls_that_one_method_replaces.fn:27:16
+   |
+27 | hidden(r) -> r.map_error(|_| Hidden)
+   |                ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `set_error(Hidden)`
+
+lint: this `concat` has a method of its own
+  --> calls_that_one_method_replaces.fn:30:17
+   |
+30 | grown(ns) -> ns.concat([1])
+   |                 ^^^^^^^^^^^
+   |
+   = help: write `append(1)`
+
+error: the package has 10 lints
+  = help: pass `--fix` to fix all

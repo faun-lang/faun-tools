@@ -1,0 +1,18 @@
+lint: this call of `not` has an operator
+ --> a_call_that_an_operator_writes.fn:4:17
+  |
+4 | closed(open) -> open.not()
+  |                 ^^^^^^^^^^
+  |
+  = help: write `!open`
+
+lint: this `gt` of a `compare` has an operator
+ --> a_call_that_an_operator_writes.fn:7:16
+  |
+7 | later(a, b) -> a.add(1).compare(b).gt()
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `a.add(1) > b`
+
+error: the package has 2 lints
+  = help: pass `--fix` to fix all

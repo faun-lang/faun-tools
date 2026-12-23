@@ -1,0 +1,17 @@
+export {greeting, described, number, quoted, any}
+
+greeting : Str -> Str
+greeting(name) -> "${name.trim()}"
+
+described : (Nat, List(Str)) -> Str
+described(n, names) -> "${n.inspect()} of ${names.inspect()}"
+
+# These add text, or quotes.
+number : Nat -> Str
+number(n) -> "${n}"
+
+quoted : Str -> Str
+quoted(name) -> "hello, ${name.inspect()}"
+
+any : a -> Str where Printable(a)
+any(value) -> "a ${value.inspect()}"

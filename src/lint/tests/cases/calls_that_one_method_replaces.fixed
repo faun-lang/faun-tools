@@ -1,0 +1,39 @@
+export {words, small, has_small, least, last, has, total, hidden, grown, unlike, kept, product}
+
+words : List(Str) -> List(Str)
+words(lines) -> lines.flat_map(.split(" "))
+
+small : List(Nat) -> Nat
+small(ns) -> ns
+  .count(|n| n < 10)
+
+has_small : List(Nat) -> Bool
+has_small(ns) -> ns.any(|n| n < 10)
+
+least : List(Nat) -> Result(Nat, [Empty])
+least(ns) -> ns.min()
+
+last : List(Nat) -> Result(Nat, [Empty])
+last(ns) -> ns.last()
+
+has : (List(Nat), Nat) -> Bool
+has(ns, wanted) -> ns.contains(wanted)
+
+total : List(Nat) -> Nat
+total(ns) -> ns.sum() + ns.sum()
+
+hidden : Result(Nat, Str) -> Result(Nat, [Hidden])
+hidden(r) -> r.set_error(Hidden)
+
+grown : List(Nat) -> List(Nat)
+grown(ns) -> ns.append(1)
+
+# Each of these does something else.
+unlike : (List(Nat), Nat) -> Bool
+unlike(ns, wanted) -> ns.any(|n| n > wanted) | ns.any(|n| n == n * n)
+
+kept : List(Nat) -> Result(Nat, _)
+kept(ns) -> ns.keep_if(|n| n < 10).first()
+
+product : List(Nat) -> Nat
+product(ns) -> ns.fold(1, |all, n| all + n) + ns.fold(0, |all, n| all + n * 2)

@@ -1,0 +1,33 @@
+export {half, doubled, noted, recovered}
+
+half : Result(Nat, [Odd, Missing]) -> Result(Nat, [Odd, Missing])
+half(r) -> r is (
+  Ok(n) if n % 2 == 0 then Ok(n / 2) else Error(Odd)
+  Error(reason) then Error(reason)
+)
+
+doubled : Result(Nat, [Missing]) -> Bool
+doubled(r) -> (
+  twice = r is (
+    Error(reason) then Error(reason)
+    Ok(n) then Ok(n * 2)
+  )
+  twice == Ok(4)
+)
+
+# Neither `?` nor `map` does these.
+noted : Result(Nat, [Missing]) -> Bool
+noted(r) -> (
+  odd = r is (
+    Ok(n) if n % 2 == 0 then Error(Missing) else Ok(n)
+    Error(reason) then Error(reason)
+  )
+  odd == Error(Missing)
+)
+
+recovered : Result(Nat, [Missing, Closed]) -> Result(Nat, [Closed])
+recovered(r) -> r is (
+  Ok(n) then Ok(n + 1)
+  Error(Missing) then Ok(0)
+  Error(Closed) then Error(Closed)
+)

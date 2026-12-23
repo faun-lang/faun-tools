@@ -1,0 +1,23 @@
+export {even, odd, found, missing, few, picked}
+
+even : Nat -> Bool
+even(n) -> n % 2 == 0
+
+odd : Nat -> Bool
+odd(n) -> n % 2 != 0
+
+found : Result(Nat, [Missing, Closed]) -> Bool
+found(r) -> r is Ok(_)
+
+missing : Result(Nat, [Missing, Closed]) -> Bool
+missing(r) -> !(r is (Ok(_) | Error(Closed)))
+
+# The arms test more than one pattern.
+few : Result(Nat, Str) -> Bool
+few(r) -> r is (
+  Ok(n) if n < 3 then True
+  _ then False
+)
+
+picked : (Bool, Bool) -> Bool
+picked(a, b) -> if a then True else b
