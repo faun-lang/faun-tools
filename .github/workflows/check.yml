@@ -1,0 +1,29 @@
+# Checks and tests every pull request, in the flake's dev shell, and builds
+# the packages. Runs on main too, to save the build cache pull requests read.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its run still in progress.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: nix develop --command just check
+      - run: nix develop --command just test
+      - run: nix build .#faun-lint

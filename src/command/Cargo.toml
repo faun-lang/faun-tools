@@ -1,0 +1,13 @@
+[package]
+name = "faun-command"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What the commands of Faun's tools share"
+
+[dependencies]
+bpaf.workspace = true
+faun-frontend.workspace = true
+
+[lints]
+workspace = true

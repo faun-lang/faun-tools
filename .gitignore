@@ -1,0 +1,11 @@
+.env
+.direnv/
+.claude/settings.local.json
+
+target/
+
+# What `nix build` links.
+/result
+
+# Where a change to Faun and to its tools is tried together (see README.md).
+/.cargo/
