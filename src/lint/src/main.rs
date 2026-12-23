@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use bpaf::{OptionParser, Parser, construct, long, positional};
-use faun_frontend::packages::{self, Fetch, OpenFiles, PackageUrl};
+use faun_fetch::Fetcher;
+use faun_frontend::packages::{self, OpenFiles};
 use faun_frontend::{CheckedProgram, Diagnostic, ModuleId, Platform};
 use faun_lint::{Fix, Lint};
 
@@ -106,7 +107,7 @@ struct Fixes(OpenFiles);
 
 impl Fixes {
     fn check(&self, source: &Path, platform: &Platform) -> Result<CheckedProgram, Diagnostic> {
-        let packages = packages::resolve_open(source, &mut Unfetched, self.0.clone())?;
+        let packages = packages::resolve_open(source, &mut Fetcher::new()?, self.0.clone())?;
         Ok(faun_frontend::analyze_package(source, platform, packages)?.output)
     }
 
@@ -150,16 +151,4 @@ fn on_disk(name: &Path) -> PathBuf {
         },
     );
     path.canonicalize().unwrap_or(path)
-}
-
-/// Stands in for the fetching of packages that Faun is to share.
-struct Unfetched;
-
-impl Fetch for Unfetched {
-    fn fetch(&mut self, url: &PackageUrl) -> Result<PathBuf, Diagnostic> {
-        Err(Diagnostic::new(format!(
-            "package `{}` is not downloaded",
-            url.written
-        )))
-    }
 }

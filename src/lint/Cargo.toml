@@ -8,6 +8,7 @@ description = "The Faun linter: spellings and names that have a plainly better o
 [dependencies]
 bpaf.workspace = true
 faun-command.workspace = true
+faun-fetch.workspace = true
 faun-frontend.workspace = true
 faun-syntax.workspace = true
 rustc-hash.workspace = true

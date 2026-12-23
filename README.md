@@ -30,6 +30,7 @@ To try a change to Faun with the tools before it is pushed, name your checkout i
 
 ```toml
 [patch."https://github.com/faun-lang/faun"]
+faun-fetch = { path = "../faun/src/fetch" }
 faun-frontend = { path = "../faun/src/frontend" }
 faun-syntax = { path = "../faun/src/syntax" }
 ```
