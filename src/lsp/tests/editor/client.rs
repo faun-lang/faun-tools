@@ -330,7 +330,7 @@ fn read(input: &mut impl BufRead) -> Option<Value> {
 /// Where Cargo keeps the source of the Faun this is built with.
 pub(crate) fn faun() -> PathBuf {
     let metadata = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version", "1", "--locked", "--offline"])
+        .args(["metadata", "--format-version", "1", "--locked"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .unwrap();

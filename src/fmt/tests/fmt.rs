@@ -333,7 +333,7 @@ fn a_part_that_is_off_ends_in_the_brackets_it_began_in() {
 /// Where Cargo keeps the source of the Faun this is built with.
 fn faun() -> PathBuf {
     let metadata = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version", "1", "--locked", "--offline"])
+        .args(["metadata", "--format-version", "1", "--locked"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .unwrap();
