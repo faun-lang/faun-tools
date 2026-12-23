@@ -18,8 +18,9 @@ and left as it is.
 **A line has 88 columns.** A column is one Unicode scalar.
 
 - **Between commas,** the width alone decides. The contents of a bracket are on
-  one line if they fit, and otherwise have a line each, with a comma after the
-  last. Numbers and characters, and tuples of them, fill lines instead.
+  its line if they fit there, and otherwise together on a line of their own.
+  Where that is too long, each has a line, with a comma after the last. Numbers
+  and characters, and tuples of them, fill lines instead.
 - **A comma before a closing bracket,** as in `[a, b,]`, keeps the elements apart
   though they would fit.
 - **A block of two lines or more** has a line for each, and so have arms.
@@ -66,8 +67,9 @@ Each step is taken only where the line, or what is left of it, is still too wide
 3. **The loosest operators** each end a line: `&` and `|`, then a comparison, then
    `+` and `-`. A comparison does only if its right side then fits.
 4. **A chain** of two calls or more on the result of another gets a line for each.
-5. **The first bracket that does not fit** is broken. One whose contents are under
-   ten columns, or are one other bracket, is left.
+5. **The first bracket that does not fit** is broken, as above. A block in it
+   keeps its lines, so such contents are never together on one. A bracket whose
+   contents are under ten columns, or are one other bracket, is left.
 
 A string, and a line with none of these, stays as wide as it is.
 

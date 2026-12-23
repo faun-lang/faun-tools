@@ -60,9 +60,9 @@ Place : [Line, Element, Inside].(
 # numbers, characters and tuples of them.
 Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool}
 
-# How a bracket's contents are written: on the line of the bracket, on lines of
-# their own with one for each element, or on lines with as many as fit.
-Spread : [Flat, Broken, Filled].(
+# How a bracket's contents are written: on the line of the bracket, together on
+# one of their own, on one for each element, or on lines with as many as fit.
+Spread : [Flat, Together, Broken, Filled].(
   equals : (Spread, Spread) -> Bool
   inspect : Spread -> Str
 )

@@ -18,7 +18,8 @@ export {layout}
 # `case`, a `then` at `consequence` and its `else` at `otherwise`. `cases` is
 # whether the choice has a line for each case, and `terms` whether each `|` and
 # `&` ends a line. Operators as loose as `level`, a `strength`, or looser do, but
-# for comparisons. `comma` is whether to write a comma before the closing bracket.
+# for comparisons. `comma` is whether to write a comma before the closing bracket,
+# and `settled` whether the contents are known to fit on their line.
 Frame = {
   spread: Spread,
   closing: Nat,
@@ -33,6 +34,7 @@ Frame = {
   terms: Bool,
   level: Nat,
   comma: Bool,
+  settled: Bool,
 }
 
 # The widest line, in Unicode scalars, that a break is not added to.
@@ -95,6 +97,7 @@ frame_at(line, spread, comma) -> {
   terms: False,
   level: unbroken,
   comma,
+  settled: False,
 }
 
 # The level of a value with no operator broken.
@@ -132,7 +135,8 @@ write(state, token) -> (
     else state.line
   text = state.text.concat(piece.text)
   tail = if frame.level == 1 then token.chain_tail else token.tail
-  spread = spread_of(token, state.column, tail)
+  spread =
+    if frame.settled then Flat else spread_of(token, state.column, tail, line + 2)
   state = {
     text: if piece.comma then text.append(',') else text,
     column: state.column + token.end - token.start,
@@ -147,7 +151,9 @@ write(state, token) -> (
     Splice({opens: True, closes: True}) then enter(leave(state), line, Flat, False)
     Splice(_) then enter(state, line, Flat, False)
     Open({spread: written, sequence, *}) then
-      enter(state, line, spread, sequence & written == Flat & spread != Flat)
+      enter(
+        state, line, spread, sequence & written == Flat & spread is (Broken | Filled)
+      )
     _ then state
   )
 )
@@ -170,9 +176,9 @@ fits : (Measured, Nat, Nat) -> Bool
 fits({start, line_end, *}, column, end) -> column + end.min(line_end) <= limit + start
 
 # How the bracket at a token is spread: over several lines if the source asks for
-# it or its line is too wide.
-spread_of : (Measured, Nat, Nat) -> Spread
-spread_of(token, column, tail) -> token.piece.role is (
+# it or its line is too wide. `contents` is the indentation of its contents then.
+spread_of : (Measured, Nat, Nat, Nat) -> Spread
+spread_of(token, column, tail, contents) -> token.piece.role is (
   Open({spread: written, sequence, literals, *}) then (
     too_wide = column + tail > limit + token.start
     if sequence & literals & written == Broken then
@@ -180,7 +186,12 @@ spread_of(token, column, tail) -> token.piece.role is (
     if written == Flat &
       token.reach.bracket == token.end &
       !fits(token, column, tail) then
-      (if sequence & literals then Filled else Broken)
+      (
+        whole = token.inside <= token.line_end.min(token.apart)
+        if sequence & whole & contents + token.inside <= limit + token.end then Together
+        if sequence & literals then Filled
+        else Broken
+      )
     else written
   )
   _ then Flat
@@ -189,6 +200,7 @@ spread_of(token, column, tail) -> token.piece.role is (
 # The frame with what the value from this token on needs: a line for each case,
 # or a break after its loosest operators.
 decided : (State, Measured) -> Frame
+decided({frame: frame is {settled: True, *}, *}, _) -> frame
 decided({frame, column, last, strength, *}, token) -> (
   {role, place, *} = token.piece
   frame =
@@ -245,6 +257,7 @@ breaks(
   if token.breaks then True
   if token.fixed then False
   if role is Closing(_) | last is Open(_) then frame.spread != Flat
+  if frame.settled then False
   if place == Element then
     frame.spread == Broken |
       (frame.spread == Filled & !fits(token, state.column + 1, reach.item))
@@ -297,7 +310,10 @@ reads_better_below(last, reach) -> last is (
 enter : (State, Nat, Spread, Bool) -> State
 enter(state, line, spread, comma) -> {
   outer: state.outer.append(state.frame),
-  frame: frame_at(line, spread, comma),
+  frame: {
+    settled: spread == Together | state.frame.settled,
+    *frame_at(line, spread, comma),
+  },
   *state,
 }
 

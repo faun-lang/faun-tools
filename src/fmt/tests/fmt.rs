@@ -145,9 +145,29 @@ fn sources_have_one_layout() {
 
 /// Lines past the widest, where `N` is a name of 38 letters, each with what it
 /// becomes.
-const WIDE: [(&str, &str); 14] = [
+const WIDE: [(&str, &str); 23] = [
     ("f(N) -> g(N, 12345)", "f(N) ->\n  g(N, 12345)\n"),
-    ("x = g(N, N, 12345)", "x = g(\n  N,\n  N,\n  12345,\n)\n"),
+    // What a bracket contains has a line of its own if it fits there, to the
+    // last column, and is on the bracket's line again once it fits there.
+    ("x = g(N, N, 123456)", "x = g(\n  N, N, 123456\n)\n"),
+    (
+        "x = g(N, N, 1234567)",
+        "x = g(\n  N,\n  N,\n  1234567,\n)\n",
+    ),
+    ("x = g(\n  N, 12345\n)", "x = g(N, 12345)\n"),
+    // What it contains that is in brackets fits there too.
+    ("x = (N, N, [a, b])", "x = (\n  N, N, [a, b]\n)\n"),
+    ("x = g({a: N, b: N})", "x = g({\n  a: N, b: N\n})\n"),
+    ("f(N, N, [a]) -> 1", "f(\n  N, N, [a]\n) -> 1\n"),
+    ("export {N, N, a}", "export {\n  N, N, a\n}\n"),
+    // A comma at the end and a comment keep a line for each.
+    ("x = g(N, N, 12345,)", "x = g(\n  N,\n  N,\n  12345,\n)\n"),
+    ("x = g(N, N, # b\n1)", "x = g(\n  N,\n  N,  # b\n  1,\n)\n"),
+    // A block as the last argument stays on the line of the call.
+    (
+        "x = g(N, N, (\n  a = 1\n  a\n))",
+        "x = g(N, N, (\n  a = 1\n  a\n))\n",
+    ),
     ("import m {N, N, N}", "import m {\n  N,\n  N,\n  N,\n}\n"),
     ("x = N == 1 & N == 2", "x = N == 1 &\n  N == 2\n"),
     (
@@ -178,7 +198,7 @@ const WIDE: [(&str, &str); 14] = [
     ),
     // What breaks for its width is measured the same when it is read again.
     (
-        "f(a) -> a.g(|b|\n  if b then h(N, N, 1)\n  else [])",
+        "f(a) -> a.g(|b|\n  if b then h(N, N, 1,)\n  else [])",
         "f(a) -> a.g(\n  |b|\n    if b then h(\n      N,\n      N,\n      1,\n    )\n    else [],\n)\n",
     ),
     (
