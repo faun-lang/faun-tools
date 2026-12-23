@@ -90,3 +90,27 @@ pub fn lint(checked: &CheckedProgram) -> Vec<Lint> {
     }
     lints
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Edit, Fixed, Span, apply};
+
+    #[test]
+    fn a_fix_that_touches_an_earlier_one_waits() {
+        let edit = |start, end, text: &str| Edit {
+            span: Span::new(start, end),
+            text: text.to_owned(),
+        };
+        let fixes = [
+            vec![edit(8, 9, "C")],
+            vec![edit(0, 1, "A"), edit(4, 5, "B")],
+            vec![edit(2, 3, "inside the last")],
+            vec![edit(9, 10, "")],
+        ];
+        let expected = Fixed {
+            text: "A b B d C".to_owned(),
+            applied: 2,
+        };
+        assert_eq!(apply("a b c d e", &fixes), expected);
+    }
+}
