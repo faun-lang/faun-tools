@@ -40,6 +40,9 @@
             cp ${pkgs.writeText "Cargo.lock" lockByPath} Cargo.lock
             sed -Ei 's|^faun-(.*) = \{ git = "${url}" \}|faun-\1 = { path = "${faun}/src/\1" }|' Cargo.toml
           '';
+          # zstd-sys links the system's zstd, which it finds by pkg-config.
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [ pkgs.zstd ];
           # For `--version`, since the lock file has it no more.
           FAUN_REVISION = revision;
           cargoBuildFlags = [ "--package=${name}" ];
