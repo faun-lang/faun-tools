@@ -20,7 +20,8 @@ and left as it is.
 - **Between commas,** the width alone decides. The contents of a bracket are on
   its line if they fit there, and otherwise together on a line of their own.
   Where that is too long, each has a line, with a comma after the last. Numbers
-  and characters, and tuples of them, fill lines instead.
+  and characters, tuples of them, and the names in an `import` or an `export` fill
+  lines instead.
 - **A call holds on to what it ends with.** A lambda, a record, a list or a block
   that is its last argument opens on the line of the call and closes with it, if
   the text before fits there. A lambda's body that is none of these goes below

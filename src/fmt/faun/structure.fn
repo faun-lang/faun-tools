@@ -57,7 +57,7 @@ Place : [Line, Element, Inside].(
 
 # A pair of brackets, `touching` where they are part of the operand before them,
 # `sequence` where commas separate what they contain, and `literals` where that is
-# numbers, characters and tuples of them.
+# numbers, characters, tuples of them and listed names.
 Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool, hug: Hug}
 
 # What a call ends with that can have lines of its own while the rest stays on
@@ -108,6 +108,8 @@ Form : [
   Arms,
   Elements,
   Fields,
+  # What an `import` or an `export` lists.
+  Names,
   # A string's splice.
   Spliced,
 ].(
@@ -122,8 +124,8 @@ Choice : [Absent, Condition, Result].(
 # The bracket being read. `opener` is its position, `lines` how many lines it
 # contains, `first` whether nothing is read yet, `starts_broken` whether a line
 # break follows it, and `noted` whether it contains a comment. `literals` is
-# whether every element is a number, a character or a tuple of them. `shape` is
-# that of the last element, and `blocks` how many begin with a bracket.
+# whether every element is a number, a character, a tuple of them or a listed name.
+# `shape` is that of the last element, and `blocks` how many begin with a bracket.
 Frame = {
   form: Form,
   opener: Nat,
@@ -222,7 +224,9 @@ step(state, {kind, text, gap}) -> (
   at = state.pieces.size()
   broken = state.noted | gap is (LineBreak | BlankLine)
   gap = if frame.form == Spliced then Nothing else gap
-  form = contents(kind, state.last)
+  form =
+    if kind == BraceOpen & (state.importing | state.last == Directive) then Ok(Names)
+    else contents(kind, state.last)
   state = {
     pieces: state.pieces.append({role, place, text, gap, comma: False}),
     frame: {
@@ -236,7 +240,8 @@ step(state, {kind, text, gap}) -> (
       literals: frame.literals & (
         role is (Separator | Member | Prefix | Closing(_)) |
           kind == ParenOpen |
-          is_literal(text)
+          is_literal(text) |
+          (frame.form == Names & role == Operand)
       ),
       shape: next_shape(frame.shape, role, place, {at, last_at: state.last_at}),
       blocks: if place == Element & kind.opens() & kind != StringStart then
@@ -344,7 +349,7 @@ is_literal(text) -> text is (['0'..'9', *_] | ['\'', *_])
 
 is_sequence : Frame -> Bool
 is_sequence(frame) -> frame.form is (
-  Elements | Fields then True
+  Elements | Fields | Names then True
   Group | Arms then frame.commas > 0
   Definitions | Spliced then False
 )
@@ -388,7 +393,7 @@ role_of({frame, last, *}, {kind, text, *}, place) -> (
       })
     Close then Keyword
     Comma then Separator
-    Colon then Label({field: frame.form == Fields})
+    Colon then Label({field: frame.form is (Fields | Names)})
     Dot if continues | last == Dot then Member
       else Section
     Question then Try
