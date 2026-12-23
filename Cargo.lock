@@ -195,6 +195,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "faun-lsp"
+version = "0.1.0"
+dependencies = [
+ "bpaf",
+ "faun-command",
+ "faun-driver",
+ "faun-fetch",
+ "faun-fmt",
+ "faun-frontend",
+ "faun-lint",
+ "faun-syntax",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
 name = "faun-machine"
 version = "0.1.0"
 source = "git+https://github.com/faun-lang/faun#52767642a1db49181bb6877341b752eb60892559"

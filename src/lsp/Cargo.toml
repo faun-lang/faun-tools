@@ -1,0 +1,21 @@
+[package]
+name = "faun-lsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Faun language server"
+
+[dependencies]
+bpaf.workspace = true
+faun-command.workspace = true
+faun-driver.workspace = true
+faun-fetch.workspace = true
+faun-fmt.workspace = true
+faun-frontend.workspace = true
+faun-lint.workspace = true
+faun-syntax.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
