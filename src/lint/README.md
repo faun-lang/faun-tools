@@ -1,0 +1,34 @@
+# The linter
+
+`faun lint` finds code with a plainly better spelling, and `--fix` writes it
+where that keeps what the program means. `faun_lint::lint` is the same for an
+editor: it takes a checked package and reads no files.
+
+A rule is here only if it is right nearly every time. There are no settings,
+levels or comments that turn one off, so a rule that needs an exception is
+narrowed or dropped. The compiler's warnings are not repeated, and layout is
+the formatter's.
+
+| Rule                   | Finds                                                 | Better                            | Why                                                 |
+| ---------------------- | ----------------------------------------------------- | --------------------------------- | --------------------------------------------------- |
+| `negated_comparison`   | `!(a == b)`                                           | `a != b`                          | one operator says it                                |
+| `boolean_comparison`   | `test == True`                                        | `test`                            | a `Bool` is already a test                          |
+| `boolean_choice`       | `if test then True else False`                        | `test`                            | the same, with `is` for a match                     |
+| `named_operator`       | `test.not()`, `a.compare(b).lt()`                     | `!test`, `a < b`                  | an operator is read faster                          |
+| `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing                   |
+| `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to              |
+| `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                                  |
+| `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read                 |
+| `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                                  |
+| `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself                     |
+| `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                                  |
+| `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions](../../docs/STYLE.md)   |
+| `prefix_and_type`      | `is_x` that returns no `Bool`, `T.from_x` no `Result` | `T.of_x`                          | [the prefix promises the type](../../docs/STYLE.md) |
+
+An `expect` is not linted, since it may show on purpose what a spelling gives.
+A rule that needs a type asks the checker: `size() == 0` is found on a type of
+the standard library, which has an `is_empty`, and on no other.
+
+`library_method` says nothing where the two differ, however alike they look.
+`xs.keep_if(p).first()` and `xs.find(p)` have different errors, and of equal
+values `sort().last()` is the last and `max` the first.
