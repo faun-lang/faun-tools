@@ -28,7 +28,10 @@
       lockByPath = lib.replaceStrings [ "source = \"git+${url}#${revision}\"\n" ] [ "" ] lock;
 
       # Each is a crate of the same name in `src`, without `faun-`.
-      tools = [ "faun-lint" ];
+      tools = [
+        "faun-fmt"
+        "faun-lint"
+      ];
       tool =
         pkgs: name:
         pkgs.rustPlatform.buildRustPackage {
@@ -39,6 +42,8 @@
           postPatch = ''
             cp ${pkgs.writeText "Cargo.lock" lockByPath} Cargo.lock
             sed -Ei 's|^faun-(.*) = \{ git = "${url}" \}|faun-\1 = { path = "${faun}/src/\1" }|' Cargo.toml
+            # The targets have a folder of their own.
+            sed -i 's|"${faun}/src/wasm32"|"${faun}/src/targets/wasm32"|' Cargo.toml
           '';
           # zstd-sys links the system's zstd, which it finds by pkg-config.
           nativeBuildInputs = [ pkgs.pkg-config ];
