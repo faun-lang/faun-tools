@@ -1,6 +1,6 @@
 # The linter
 
-`faun lint` finds code with a plainly better spelling, and `--fix` writes it
+`faun-lint` finds code with a plainly better spelling, and `--fix` writes it
 where that keeps what the program means. `faun_lint::lint` is the same for an
 editor: it takes a checked package and reads no files.
 
@@ -22,8 +22,8 @@ the formatter's.
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                                  |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself                     |
 | `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                                  |
-| `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions](../../docs/STYLE.md)   |
-| `prefix_and_type`      | `is_x` that returns no `Bool`, `T.from_x` no `Result` | `T.of_x`                          | [the prefix promises the type](../../docs/STYLE.md) |
+| `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions](https://github.com/faun-lang/faun/blob/main/docs/STYLE.md)   |
+| `prefix_and_type`      | `is_x` that returns no `Bool`, `T.from_x` no `Result` | `T.of_x`                          | [the prefix promises the type](https://github.com/faun-lang/faun/blob/main/docs/STYLE.md) |
 
 An `expect` is not linted, since it may show on purpose what a spelling gives.
 A rule that needs a type asks the checker: `size() == 0` is found on a type of

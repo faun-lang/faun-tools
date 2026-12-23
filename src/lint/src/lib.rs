@@ -15,6 +15,7 @@ pub struct Lint {
     pub rule: &'static str,
     pub module: ModuleId,
     pub span: Span,
+    /// A warning, which a tool shows as a lint.
     pub diagnostic: Diagnostic,
     pub fix: Option<Fix>,
 }

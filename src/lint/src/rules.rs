@@ -68,7 +68,7 @@ impl Rules<'_> {
         let source = self.facts.checked.context.source(module);
         let diagnostic = faun_frontend::Diagnostic::new(message)
             .at(source, span)
-            .into_lint()
+            .into_warning()
             .help(help);
         self.lints.push(Lint {
             rule,
