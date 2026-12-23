@@ -6,6 +6,7 @@ Tools for [Faun](https://github.com/faun-lang/faun) source code. They read it wi
 | --------------------------------- | ----------------------------------------------------------- |
 | [`faun-fmt`](src/fmt/README.md)   | writes source in one layout                                 |
 | [`faun-lint`](src/lint/README.md) | finds code with a plainly better spelling, and can write it |
+| [`faun-lsp`](src/lsp/README.md)   | serves an editor: diagnostics, completion, rename and more  |
 
 ```console
 $ nix run github:faun-lang/faun-tools#faun-lint -- main.fn

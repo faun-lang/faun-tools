@@ -26,4 +26,4 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: nix develop --command just check
       - run: nix develop --command just test
-      - run: nix build .#faun-fmt .#faun-lint
+      - run: nix build .#faun-fmt .#faun-lint .#faun-lsp

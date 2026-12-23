@@ -31,6 +31,7 @@
       tools = [
         "faun-fmt"
         "faun-lint"
+        "faun-lsp"
       ];
       tool =
         pkgs: name:
