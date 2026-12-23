@@ -1,0 +1,309 @@
+# Splits a source into tokens, as `src/syntax/src/lex.rs` does, but keeps the
+# comments.
+
+export {Token, Kind.*, Gap.*, tokenize}
+
+# The comments that begin and end a part which stays as it is, each on a line of
+# its own.
+off : List(U8)
+off = "# fmt: off".to_utf8()
+
+on : List(U8)
+on = "# fmt: on".to_utf8()
+
+# What stands between a token and the one before.
+Gap : [Nothing, Space, LineBreak, BlankLine].(
+  equals : (Gap, Gap) -> Bool
+  inspect : Gap -> Str
+)
+
+Kind : [
+  Comment,
+  # A name, a number, a character or a string without splices.
+  Atom,
+  # A string's text up to its first splice, between two, and after its last.
+  StringStart,
+  StringMiddle,
+  StringEnd,
+  # A `(` touching the operand before it, and any other.
+  CallOpen,
+  ParenOpen,
+  BracketOpen,
+  BraceOpen,
+  Close,
+  Comma,
+  Colon,
+  Dot,
+  Question,
+  Arrow,
+  Equals,
+  Bar,
+  # `-`, `*` or `==`, which are infix after an operand and a prefix elsewhere.
+  Sign,
+  Not,
+  Operator,
+  If,
+  Then,
+  Else,
+  Is,
+  Return,
+  Where,
+  Expect,
+  Import,
+  # `package` or `export`.
+  Directive,
+].(
+  equals : (Kind, Kind) -> Bool
+  inspect : Kind -> Str
+
+  opens : Kind -> Bool
+  opens(kind) -> kind is (CallOpen | ParenOpen | BracketOpen | BraceOpen)
+
+  # Returns whether a token of this kind can be the last of an operand.
+  ends_operand : Kind -> Bool
+  ends_operand(kind) -> kind is (Atom | StringEnd | Close | Question)
+)
+
+Token = {kind: Kind, text: List(U8), gap: Gap}
+
+Problem = [
+  UnfinishedLiteral({line: Nat}),
+  UnknownCharacter({line: Nat}),
+  MisplacedMarker({line: Nat}),
+]
+
+# Returns a source's tokens and comments in order.
+#
+# Skips a byte order mark at the start. A part that stays as it is belongs to the
+# comment that begins it.
+tokenize : List(U8) -> Result(List(Token), Problem)
+tokenize([0xef, 0xbb, 0xbf, *source]) -> tokenize(source)
+tokenize(source) -> scan(
+  source,
+  {tokens: [], last: Comma, spliced: False, depth: 0, kept: Error(No)},
+).map_error(|{problem, rest}| (
+  line = source.keep(source.size() - rest.size()).count(|byte| byte == '\n') + 1
+  problem is (
+    Unfinished then UnfinishedLiteral({line})
+    Unknown then UnknownCharacter({line})
+    Misplaced then MisplacedMarker({line})
+  )
+))
+expect kinds("a # b\n") == Ok([Atom, Comment])
+expect kinds("log!(x) != (y)") ==
+  Ok([Atom, CallOpen, Atom, Close, Operator, ParenOpen, Atom, Close])
+expect kinds("f (x)") == Ok([Atom, ParenOpen, Atom, Close])
+expect kinds("\"a\${b}c\${d}\"") ==
+  Ok([StringStart, Atom, StringMiddle, Atom, StringEnd])
+expect texts("1.5e-3..'\\''") == Ok(["1.5e-3", ".", ".", "'\\''"])
+expect texts("2.pow(0x1e-4)") == Ok(["2", ".", "pow", "(", "0x1e", "-", "4", ")"])
+expect texts("\"\\\"\\\${\"x") == Ok(["\"\\\"\\\${\"", "x"])
+expect texts("a\n# fmt: off\n b=[\n1]\n\n # fmt: on \nc") ==
+  Ok(["a", "# fmt: off\n b=[\n1]\n", "# fmt: on", "c"])
+expect texts("# fmt: off\nb=1 # fmt: on\n") == Ok(["# fmt: off\nb=1 # fmt: on\n"])
+expect texts("[\n# fmt: off\n1,\n# fmt: on\n]") ==
+  Ok(["[", "# fmt: off\n1,", "# fmt: on", "]"])
+expect kinds("a = [\n# fmt: off\n]") == Error(MisplacedMarker({line: 2}))
+expect kinds("# fmt: off\na = [\n# fmt: on\n]") == Error(MisplacedMarker({line: 1}))
+expect kinds("a =\n# fmt: off\n1") == Error(MisplacedMarker({line: 2}))
+expect kinds("a\n\n'") == Error(UnfinishedLiteral({line: 3}))
+expect kinds("a\n;") == Error(UnknownCharacter({line: 2}))
+
+kinds : Str -> Result(List(Kind), Problem)
+kinds(source) -> tokenize(source.to_utf8()).map(|tokens| tokens.map(.kind))
+
+texts : Str -> Result(List(Str), Problem)
+texts(source) -> tokenize(source.to_utf8())
+  .map(|tokens| tokens.map(|token| Str.from_utf8(token.text).ok_or("")))
+
+# `last` is the kind before, comments aside, and `spliced` is whether the next
+# `}` ends a splice. `depth` is how many brackets are open, and `kept` the comment
+# that begins a part which stays as it is, with the rest of the source, and the
+# `depth` there.
+Scanned = {
+  tokens: List(Token),
+  last: Kind,
+  spliced: Bool,
+  depth: Nat,
+  kept: Result((Token, Nat), [No]),
+}
+
+scan : (List(U8), Scanned) ->
+  Result(List(Token), {problem: [Unfinished, Unknown, Misplaced], rest: List(U8)})
+scan(source, scanned) -> (
+  {gap, rest} = skip_space(source, Nothing)
+  if rest.is_empty() return Ok(scanned.kept is (
+    Ok((kept, _)) then scanned.tokens.append(kept)
+    _ then scanned.tokens
+  ))
+  {kind, size} = first_token(
+    rest,
+    {
+      touches: gap == Nothing & scanned.last.ends_operand(),
+      spliced: scanned.spliced,
+    },
+  ).map_error(|problem| {problem, rest})?
+  text = if kind == Comment then trim_end(rest.keep(size)) else rest.keep(size)
+  marks = scanned.kept is (
+    Ok(_) then text == on & gap is (LineBreak | BlankLine)
+    _ then text == off & (gap is (LineBreak | BlankLine) | scanned.tokens.is_empty())
+  )
+  is_between = scanned.last == Comma |
+    scanned.last.opens() |
+    scanned.last.ends_operand()
+  if marks & !is_between return Error({problem: Misplaced, rest})
+  if scanned.kept is Ok((off, depth)) &
+    (kind == Close & scanned.depth <= depth | marks & scanned.depth != depth)
+    return Error({problem: Misplaced, rest: off.text})
+  token = {kind, text, gap}
+  scan(rest.drop(size), {
+    tokens: scanned.kept is (
+      Ok((kept, _)) if marks then (
+        text = without_last_line(kept.text.keep(kept.text.size() - rest.size()))
+        scanned.tokens.append({text, *kept}).append({gap: LineBreak, *token})
+      )
+      Error(_) if !marks then scanned.tokens.append(token)
+      _ then scanned.tokens
+    ),
+    last: if kind == Comment then scanned.last else kind,
+    spliced: kind is (StringStart | StringMiddle) |
+      (scanned.spliced & kind != StringEnd),
+    depth: if kind.opens() | kind == StringStart then scanned.depth + 1
+      if kind is (Close | StringEnd) then scanned.depth - 1
+      else scanned.depth,
+    kept: if !marks then scanned.kept
+      if scanned.kept.is_ok() then Error(No)
+      else Ok(({text: rest, *token}, scanned.depth)),
+  })
+)
+
+# Returns the text before its last line break.
+without_last_line : List(U8) -> List(U8)
+without_last_line([*text, byte]) ->
+  if byte == '\n' then text else without_last_line(text)
+without_last_line([]) -> []
+
+trim_end : List(U8) -> List(U8)
+trim_end([*rest, ' ' | '\t']) -> trim_end(rest)
+trim_end(text) -> text
+
+skip_space : (List(U8), Gap) -> {gap: Gap, rest: List(U8)}
+skip_space(['\n', *rest], Nothing | Space) -> skip_space(rest, LineBreak)
+skip_space(['\n', *rest], _) -> skip_space(rest, BlankLine)
+skip_space([' ' | '\t' | '\r', *rest], Nothing) -> skip_space(rest, Space)
+skip_space([' ' | '\t' | '\r', *rest], gap) -> skip_space(rest, gap)
+skip_space(rest, gap) -> {gap, rest}
+
+# The kind and size of the token a text starts with.
+Found = {kind: Kind, size: Nat}
+
+first_token :
+  (List(U8), {touches: Bool, spliced: Bool}) -> Result(Found, [Unfinished, Unknown])
+first_token(text, {touches, spliced}) -> text is (
+  ['#', *_] then
+    Ok({kind: Comment, size: size_until(text, |byte| byte == '\n' | byte == '\r')})
+  ['"', *rest] then
+    string(rest, 1).map(|{ends, size}| {kind: if ends then Atom else StringStart, size})
+  ['}', *rest] if spliced then string(rest, 1).map(
+    |{ends, size}| {kind: if ends then StringEnd else StringMiddle, size},
+  )
+  ['\'', '\\', _, *rest] then character(rest, 3)
+  ['\'', *rest] then character(rest, 1)
+  [byte, *_] if byte.is_ascii_digit() then Ok({kind: Atom, size: number_size(text)})
+  [byte, *_] if is_word(byte) then Ok(word(text))
+  ['(', *_] then Ok({kind: if touches then CallOpen else ParenOpen, size: 1})
+  _ then symbol(text).set_error(Unknown)
+)
+
+# A string's text after a quote or a splice, `size` bytes of it read.
+string : (List(U8), Nat) -> Result({ends: Bool, size: Nat}, [Unfinished])
+string(['"', *_], size) -> Ok({ends: True, size: size + 1})
+string(['$', '{', *_], size) -> Ok({ends: False, size: size + 2})
+string(['\\', _, *rest], size) -> string(rest, size + 2)
+string([_, *rest], size) -> string(rest, size + 1)
+string([], _) -> Error(Unfinished)
+
+character : (List(U8), Nat) -> Result(Found, [Unfinished])
+character(rest, size) -> (
+  length = rest.find_index(|byte| byte == '\'').set_error(Unfinished)?
+  Ok({kind: Atom, size: size + length + 1})
+)
+
+number_size : List(U8) -> Nat
+number_size(['0', 'x' | 'b', *digits]) -> 2 + word_size(digits)
+number_size(text) -> (
+  whole = word_size(text)
+  size = text.drop(whole) is (
+    ['.', digit, *_] if digit.is_ascii_digit() then
+      whole + 1 + word_size(text.drop(whole + 1))
+    _ then whole
+  )
+  text.drop(size - 1) is (
+    ['e' | 'E', '+' | '-', *exponent] then size + 1 + word_size(exponent)
+    _ then size
+  )
+)
+
+word : List(U8) -> Found
+word(text) -> (
+  size = word_size(text)
+  kind = keyword(text.keep(size))
+  {kind, size: if kind == Atom & has_effect_mark(text, size) then size + 1 else size}
+)
+
+# A `!` belongs to the name it touches, unless it begins `!=`.
+has_effect_mark : (List(U8), Nat) -> Bool
+has_effect_mark(text, size) -> !(text is (['A'..'Z', *_] | ['_', '!', *_])) &
+  text.drop(size) is ['!', *rest] &
+  !(rest is ['=', *_])
+
+keyword : List(U8) -> Kind
+keyword(['i', 'f']) -> If
+keyword(['t', 'h', 'e', 'n']) -> Then
+keyword(['e', 'l', 's', 'e']) -> Else
+keyword(['i', 's']) -> Is
+keyword(['r', 'e', 't', 'u', 'r', 'n']) -> Return
+keyword(['w', 'h', 'e', 'r', 'e']) -> Where
+keyword(['e', 'x', 'p', 'e', 'c', 't']) -> Expect
+keyword(['i', 'm', 'p', 'o', 'r', 't']) -> Import
+keyword(['p', 'a', 'c', 'k', 'a', 'g', 'e']) -> Directive
+keyword(['e', 'x', 'p', 'o', 'r', 't']) -> Directive
+keyword(_) -> Atom
+
+symbol : List(U8) -> Result(Found, [Unknown])
+symbol(['-', '>', *_]) -> Ok({kind: Arrow, size: 2})
+symbol(['=', '>', *_]) -> Ok({kind: Arrow, size: 2})
+symbol(['=', '=', *_]) -> Ok({kind: Sign, size: 2})
+symbol(['!', '=', *_]) -> Ok({kind: Operator, size: 2})
+symbol(['<', '=', *_]) -> Ok({kind: Operator, size: 2})
+symbol(['<', '<', *_]) -> Ok({kind: Operator, size: 2})
+symbol(['>', '=', *_]) -> Ok({kind: Operator, size: 2})
+symbol(['>', '>', *_]) -> Ok({kind: Operator, size: 2})
+symbol([byte, *_]) -> (
+  kind = byte is (
+    '-' | '*' then Sign
+    '<' | '>' | '+' | '/' | '%' | '&' | '^' then Operator
+    '=' then Equals
+    '!' then Not
+    '|' then Bar
+    '.' then Dot
+    ',' then Comma
+    ':' then Colon
+    '?' then Question
+    '[' then BracketOpen
+    '{' then BraceOpen
+    ')' | ']' | '}' then Close
+    _ return Error(Unknown)
+  )
+  Ok({kind, size: 1})
+)
+symbol([]) -> Error(Unknown)
+
+word_size : List(U8) -> Nat
+word_size(text) -> size_until(text, |byte| !is_word(byte))
+
+is_word : U8 -> Bool
+is_word(byte) -> byte.is_ascii_letter() | byte.is_ascii_digit() | byte == '_'
+
+size_until : (List(U8), U8 -> Bool) -> Nat
+size_until(text, ends) -> text.find_index(ends).ok_or(text.size())

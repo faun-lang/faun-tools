@@ -4,6 +4,7 @@ Tools for [Faun](https://github.com/faun-lang/faun) source code. They read it wi
 
 | Tool                              | Does                                                        |
 | --------------------------------- | ----------------------------------------------------------- |
+| [`faun-fmt`](src/fmt/README.md)   | writes source in one layout                                 |
 | [`faun-lint`](src/lint/README.md) | finds code with a plainly better spelling, and can write it |
 
 ```console
@@ -30,9 +31,12 @@ To try a change to Faun with the tools before it is pushed, name your checkout i
 
 ```toml
 [patch."https://github.com/faun-lang/faun"]
+faun-driver = { path = "../faun/src/driver" }
 faun-fetch = { path = "../faun/src/fetch" }
 faun-frontend = { path = "../faun/src/frontend" }
+faun-machine = { path = "../faun/src/machine" }
 faun-syntax = { path = "../faun/src/syntax" }
+faun-wasm32 = { path = "../faun/src/targets/wasm32" }
 ```
 
 Cargo then takes the revision out of `Cargo.lock`, and `--version` has none. Restore the file before you commit.

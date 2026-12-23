@@ -1,0 +1,32 @@
+[package]
+name = "faun-fmt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Faun formatter: one layout for every source"
+
+[dependencies]
+bpaf.workspace = true
+faun-command.workspace = true
+faun-frontend.workspace = true
+faun-syntax.workspace = true
+# Runs the formatter, which is a Faun program, on any machine and without a
+# file or a process of its own.
+wasmi = { version = "1.1.0", default-features = false, features = ["std"] }
+
+# The build script compiles the formatter.
+[build-dependencies]
+faun-driver.workspace = true
+faun-frontend.workspace = true
+faun-machine.workspace = true
+faun-wasm32.workspace = true
+
+# The tests compile its expectations.
+[dev-dependencies]
+faun-driver.workspace = true
+faun-machine.workspace = true
+faun-wasm32.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

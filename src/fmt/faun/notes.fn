@@ -1,0 +1,53 @@
+# Comments that follow code on its line, in a column where they are on
+# neighbouring lines.
+
+export {Note, align}
+
+# A comment to write at `at` in a text, on the line that starts at `line`. One
+# that is `alone` shares its column with no other.
+Note = {at: Nat, line: Nat, text: List(U8), alone: Bool}
+
+# Returns the text with its notes, in order, each two spaces or more after the
+# code.
+align : (List(U8), List(Note)) -> List(U8)
+align(text, []) -> text
+align(text, notes) -> write_runs(text, notes, 0, [])
+expect aligned(
+  "a = 1\nbc = 2\n\nd\n",
+  [note(5, 0, "# x"), note(12, 6, "# y"), note(15, 14, "# z")],
+) ==
+  "a = 1   # x\nbc = 2  # y\n\nd  # z\n"
+expect aligned("é\nab\n", [note(2, 0, "# x"), note(5, 3, "# y")]) ==
+  "é   # x\nab  # y\n"
+
+note : (Nat, Nat, Str) -> Note
+note(at, line, text) -> {at, line, text: text.to_utf8(), alone: False}
+
+aligned : (Str, List(Note)) -> Str
+aligned(text, notes) -> Str.from_utf8(align(text.to_utf8(), notes)).ok_or("")
+
+# Writes the text from `from` on, a run of notes at a time.
+write_runs : (List(U8), List(Note), Nat, List(U8)) -> List(U8)
+write_runs(text, [], from, written) -> written.concat(text.drop(from))
+write_runs(text, notes is [first, *rest], from, written) -> (
+  count = 1 + run_size(rest, first)
+  run = notes.keep(count).map(|note| (note, width(text, note)))
+  widest = run.fold(0, |widest, (_, width)| widest.max(width))
+  (written, from) = run.fold((written, from), |(written, from), (note, width)| (
+    code = text.drop(from).keep(note.at - from)
+    space = List.repeat(' ', widest - width + 2)
+    (written.concat(code).concat(space).concat(note.text), note.at)
+  ))
+  write_runs(text, notes.drop(count), from, written)
+)
+
+# Returns how many of the notes are each on the line below the one before.
+run_size : (List(Note), Note) -> Nat
+run_size([next, *rest], note)
+  if next.line == note.at + 1 & !next.alone & !note.alone then 1 + run_size(rest, next)
+run_size(_, _) -> 0
+
+# Returns how many Unicode scalars stand before a note on its line.
+width : (List(U8), Note) -> Nat
+width(text, {at, line, *}) ->
+  text.drop(line).keep(at - line).count(|byte| (byte & 0xc0) != 0x80)

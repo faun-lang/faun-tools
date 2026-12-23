@@ -1,0 +1,345 @@
+# Finds what each token is for: where lines and elements begin, which bars and
+# dots open something, and which brackets are written over several lines.
+#
+# The grammar is LL(1) and never puts two operands side by side in one line, so
+# the token before and the bracket around decide it, with no syntax tree.
+
+import tokens {Token, Kind.*, Gap.*, tokenize}
+
+export {Piece, Brackets, Role.*, Place.*, Spread.*, structure}
+
+# What a token does in its line.
+Role : [
+  Note,
+  Operand,
+  # A piece of a string that a splice follows, and one that a splice precedes.
+  # The text between two splices is both.
+  Splice({opens: Bool, closes: Bool}),
+  Open(Brackets),
+  # `comma` where the last element needs a comma if the bracket is broken.
+  Closing({comma: Bool}),
+  Separator,
+  Label({field: Bool}),
+  # The `.` of a member or a range, and one that begins a section.
+  Member,
+  Section,
+  Try,
+  # An arrow, or the `=` of a definition or a binding.
+  Defines({arrow: Bool}),
+  LambdaStart,
+  LambdaEnd,
+  Prefix,
+  # An operator, and whether it binds looser than a comparison, as `&` does.
+  Infix({loose: Bool}),
+  # An `if` or an `else` that begins a choice in a value or in a clause's or an
+  # arm's guards, or adds a case to one.
+  ChoiceValue,
+  ChoiceGuard({clause: Bool}),
+  ChoiceCase,
+  ChoiceElse,
+  Consequence,
+  # The `else` of `condition else return value`.
+  Otherwise,
+  Leave,
+  Tests,
+  Bounds,
+  Keyword,
+].(
+  equals : (Role, Role) -> Bool
+  inspect : Role -> Str
+)
+
+# Where a token stands in the brackets around it.
+Place : [Line, Element, Inside].(
+  equals : (Place, Place) -> Bool
+  inspect : Place -> Str
+)
+
+# A pair of brackets, `touching` where they are part of the operand before them,
+# `sequence` where commas separate what they contain, and `literals` where that is
+# numbers, characters and tuples of them.
+Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool}
+
+# How a bracket's contents are written: on the line of the bracket, on lines of
+# their own with one for each element, or on lines with as many as fit.
+Spread : [Flat, Broken, Filled].(
+  equals : (Spread, Spread) -> Bool
+  inspect : Spread -> Str
+)
+
+# `comma` says to write a comma after the token.
+Piece = {role: Role, place: Place, text: List(U8), gap: Gap, comma: Bool}
+
+# What a bracket contains.
+Form : [
+  # A file's or a type's definitions.
+  Definitions,
+  # A block, a tuple or one value.
+  Group,
+  # Arms, or a pattern's alternatives, after `is`.
+  Arms,
+  Elements,
+  Fields,
+  # A string's splice.
+  Spliced,
+].(
+  equals : (Form, Form) -> Bool
+)
+
+# How far a choice has come, since an `if` after a case's result continues it.
+Choice : [Absent, Condition, Result].(
+  equals : (Choice, Choice) -> Bool
+)
+
+# The bracket being read. `opener` is its position, `lines` how many lines it
+# contains, `first` whether nothing is read yet, `starts_broken` whether a line
+# break follows it, and `noted` whether it contains a comment. `literals` is
+# whether every element is a number, a character or a tuple of them.
+Frame = {
+  form: Form,
+  opener: Nat,
+  choice: Choice,
+  in_parameters: Bool,
+  first: Bool,
+  lines: Nat,
+  commas: Nat,
+  starts_broken: Bool,
+  noted: Bool,
+  literals: Bool,
+}
+
+# `last` is the token before, comments aside, and `last_at` its position.
+# `noted` is whether a comment stands between it and the next.
+State = {
+  pieces: List(Piece),
+  frame: Frame,
+  outer: List(Frame),
+  last: Kind,
+  last_at: Nat,
+  noted: Bool,
+  importing: Bool,
+}
+
+# Returns the tokens with the role of each.
+structure : List(Token) -> Result(List(Piece), [Unbalanced])
+structure(tokens) -> (
+  start = {
+    pieces: [],
+    frame: empty_frame(Definitions, 0),
+    outer: [],
+    last: Comma,
+    last_at: 0,
+    noted: False,
+    importing: False,
+  }
+  state = tokens.try_fold(start, step)?
+  state.outer.is_empty() else return Error(Unbalanced)
+  Ok(state.pieces)
+)
+expect roles("f(a) -> -a") == Ok([
+  Operand,
+  Open({touching: True, spread: Flat, sequence: True, literals: False}),
+  Operand,
+  Closing({comma: True}),
+  Defines({arrow: True}),
+  Prefix,
+  Operand,
+])
+expect roles("|x| x | y") ==
+  Ok([LambdaStart, Operand, LambdaEnd, Operand, Infix({loose: True}), Operand])
+expect places("a = 1 b = 2") == Ok([Line, Inside, Inside, Line, Inside, Inside])
+expect structure(tokenize("(".to_utf8()).ok_or([])) == Error(Unbalanced)
+
+roles : Str -> Result(List(Role), _)
+roles(source) -> Ok(structure(tokenize(source.to_utf8())?)?.map(.role))
+
+places : Str -> Result(List(Place), _)
+places(source) -> Ok(structure(tokenize(source.to_utf8())?)?.map(.place))
+
+empty_frame : (Form, Nat) -> Frame
+empty_frame(form, opener) -> {
+  form,
+  opener,
+  choice: Absent,
+  in_parameters: False,
+  first: True,
+  lines: 0,
+  commas: 0,
+  starts_broken: False,
+  noted: False,
+  literals: True,
+}
+
+step : (State, Token) -> Result(State, [Unbalanced])
+step(state, {kind: Comment, text, gap}) -> Ok({
+  pieces: state.pieces.append({role: Note, place: Inside, text, gap, comma: False}),
+  frame: {noted: True, *state.frame},
+  noted: True,
+  *state,
+})
+step(state, {kind, text, gap}) -> (
+  closing = Closing({
+    comma: is_sequence(state.frame) & state.last != Comma & spread_of(state) == Flat,
+  })
+  state =
+    if kind is (Close | StringMiddle | StringEnd) then closed(state, kind)? else state
+  frame = state.frame
+  place = place_of(state, kind)
+  role = if kind == Close then closing else role_of(state, {kind, text, gap}, place)
+  at = state.pieces.size()
+  broken = state.noted | gap is (LineBreak | BlankLine)
+  gap = if frame.form == Spliced then Nothing else gap
+  form = contents(kind, state.last)
+  state = {
+    pieces: state.pieces.append({role, place, text, gap, comma: False}),
+    frame: {
+      choice: next_choice(frame.choice, role, place),
+      in_parameters: role == LambdaStart | (frame.in_parameters & role != LambdaEnd),
+      first: False,
+      lines: if place == Line then frame.lines + 1 else frame.lines,
+      commas: if role == Separator & !frame.in_parameters then frame.commas + 1
+        else frame.commas,
+      starts_broken: frame.starts_broken | (frame.first & broken),
+      literals: frame.literals & (
+        role is (Separator | Member | Prefix | Closing(_)) |
+          kind == ParenOpen |
+          is_literal(text)
+      ),
+      *frame,
+    },
+    last: kind,
+    last_at: at,
+    noted: False,
+    importing: kind == Import | (state.importing & kind != Close),
+    *state,
+  }
+  form is Ok(form) else return Ok(state)
+  Ok({frame: empty_frame(form, at), outer: state.outer.append(state.frame), *state})
+)
+
+# What a bracket or a string's piece opens, given the token before it.
+contents : (Kind, Kind) -> Result(Form, [OpensNothing])
+contents(CallOpen | BracketOpen, _) -> Ok(Elements)
+contents(BraceOpen, _) -> Ok(Fields)
+contents(StringStart | StringMiddle, _) -> Ok(Spliced)
+contents(ParenOpen, Dot) -> Ok(Definitions)
+contents(ParenOpen, Is) -> Ok(Arms)
+contents(ParenOpen, _) -> Ok(Group)
+contents(_, _) -> Error(OpensNothing)
+
+# The state after the bracket that `kind` closes, with how it spreads.
+closed : (State, Kind) -> Result(State, [Unbalanced])
+closed(state, kind) -> (
+  frame = state.frame
+  outer = state.outer.last().set_error(Unbalanced)?
+  (frame.form == Spliced) == (kind != Close) else return Error(Unbalanced)
+  spread = spread_of(state)
+  needs_comma = spread == Broken &
+    is_sequence(frame) &
+    state.last != Comma &
+    !frame.first
+  pieces = state.pieces
+    .update(frame.opener, |piece| {
+      role: piece.role is (
+        Open({touching, *}) then Open({
+          touching,
+          spread,
+          sequence: is_sequence(frame),
+          literals: frame.literals,
+        })
+        role then role
+      ),
+      *piece,
+    })
+    .update(state.last_at, |piece| {comma: needs_comma, *piece})
+  outer = {literals: outer.literals & frame.literals, *outer}
+  Ok({pieces, frame: outer, outer: state.outer.keep(state.outer.size() - 1), *state})
+)
+
+# How the brackets being read must be spread, which width may add to.
+spread_of : State -> Spread
+spread_of({frame, last, *}) -> (
+  broken = if frame.first then frame.noted
+    if is_sequence(frame) then last == Comma | frame.noted
+    else frame.starts_broken | frame.lines > 1 | frame.form == Definitions
+  if broken then Broken else Flat
+)
+
+# Whether a token is a number or a character.
+is_literal : List(U8) -> Bool
+is_literal(text) -> text is (['0'..'9', *_] | ['\'', *_])
+
+is_sequence : Frame -> Bool
+is_sequence(frame) -> frame.form is (
+  Elements | Fields then True
+  Group | Arms then frame.commas > 0
+  Definitions | Spliced then False
+)
+
+place_of : (State, Kind) -> Place
+place_of({frame, last, importing, *}, kind)
+  if kind == Close | frame.form == Spliced then Inside
+  if frame.first then (if is_sequence(frame) then Element else Line)
+  if last == Comma & !frame.in_parameters then Element
+  if is_sequence(frame) | !last.ends_operand() then Inside
+  else kind is (
+    Atom |
+      StringStart |
+      ParenOpen |
+      BracketOpen |
+      Not |
+      Expect |
+      Import |
+      Directive then Line
+    BraceOpen if !importing then Line
+    If if frame.form == Group & frame.choice != Result then Line
+    _ then Inside
+  )
+
+role_of : (State, Token, Place) -> Role
+role_of({frame, last, *}, {kind, text, *}, place) -> (
+  continues = last.ends_operand() & place == Inside
+  kind is (
+    Comment then Note
+    Atom then Operand
+    StringStart then Splice({opens: True, closes: False})
+    StringMiddle then Splice({opens: True, closes: True})
+    StringEnd then Splice({opens: False, closes: True})
+    CallOpen | ParenOpen | BracketOpen | BraceOpen then
+      Open({touching: kind == CallOpen, spread: Flat, sequence: False, literals: False})
+    Close then Keyword
+    Comma then Separator
+    Colon then Label({field: frame.form == Fields})
+    Dot if continues | last == Dot then Member
+      else Section
+    Question then Try
+    Arrow then Defines({arrow: True})
+    Equals then Defines({arrow: False})
+    Bar if frame.in_parameters then LambdaEnd
+      if continues then Infix({loose: True})
+      else LambdaStart
+    Sign if continues then Infix({loose: False})
+      else Prefix
+    Not then Prefix
+    Operator then Infix({loose: text is (['&'] | ['^'])})
+    If if !continues then ChoiceValue
+      if frame.choice == Result then ChoiceCase
+      else ChoiceGuard({clause: frame.form == Definitions})
+    Then then Consequence
+    Else if frame.choice == Result then ChoiceElse
+      else Otherwise
+    Is then Tests
+    Return then Leave
+    Where then Bounds
+    Expect | Import | Directive then Keyword
+  )
+)
+
+next_choice : (Choice, Role, Place) -> Choice
+next_choice(choice, role, place) -> role is (
+  ChoiceValue | ChoiceGuard(_) | ChoiceCase then Condition
+  Consequence if choice == Condition then Result
+  ChoiceElse | Leave | Separator then Absent
+  _ if place == Inside then choice
+    else Absent
+)

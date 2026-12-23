@@ -1,0 +1,63 @@
+# Formats Faun source: a filter from standard input to standard output.
+
+package {}
+
+import std.host {Host}
+import tokens {tokenize}
+import structure {structure}
+import layout {layout}
+
+export {format}
+
+# Formats a module's source.
+#
+# Changes only the space between tokens and the comma before a bracket that
+# closes on a line of its own. Returns an `Error` where a literal does not end or
+# a bracket has no partner. Accepts other invalid programs.
+format : Str -> Result(Str, _)
+format(source) -> (
+  tokens = tokenize(source.to_utf8())?
+  structured = structure(tokens)?
+  Str.from_utf8(layout(structured))
+)
+expect format("x=1") == Ok("x = 1\n")
+expect format("f( a )->[a,\n1 ,]") == Ok("f(a) -> [\n  a,\n  1,\n]\n")
+expect formatted_lines(["f(a) -> (b = a", "b)"]) == ["f(a) -> (", "  b = a", "  b", ")"]
+expect formatted_lines(["x = a", ".b()", ".c()"]) == ["x = a", "  .b()", "  .c()"]
+expect formatted_lines(["x = a", "  & b ==", "c"]) == ["x = a", "  & b ==", "    c"]
+expect formatted_lines(["f(a)", "if a", "then 1", "else 2"]) ==
+  ["f(a)", "  if a", "    then 1", "    else 2"]
+expect formatted_lines(["x = {", "", "a", "", "", "# b", "}"]) ==
+  ["x = {", "  a,", "", "  # b", "}"]
+expect formatted_lines(["x=[1 # a", ",22 # b", "]"]) ==
+  ["x = [", "  1  # a", "    ,", "  22,  # b", "]"]
+expect format("x = \"") == Error(UnfinishedLiteral({line: 1}))
+
+formatted_lines : List(Str) -> List(Str)
+formatted_lines(source) -> format(source.join("\n")).ok_or("").trim().split("\n")
+
+# Exits with 1 where it cannot format, and with 2 after writing the line of a
+# misplaced `# fmt:` comment.
+main!(host) -> (
+  host.stdin.read_text!() is Ok(source)
+    else return fail!(host, "it cannot read UTF-8 text", 1)
+  format(source) is (
+    Ok(formatted) then host.print!(formatted)
+    Error(MisplacedMarker({line})) then fail!(host, "${line}", 2)
+    Error(problem) then fail!(host, describe(problem), 1)
+  )
+  host.exit!(0)
+)
+
+fail! : (Host, Str, U8) => []
+fail!(host, message, status) -> (
+  _ = host.stderr.write!(message.to_utf8())
+  host.exit!(status)
+)
+
+describe(problem) -> problem is (
+  UnfinishedLiteral({line}) then "the literal on line ${line} has no end"
+  UnknownCharacter({line}) then "no token starts with the character on line ${line}"
+  Unbalanced then "a bracket has no partner"
+  _ then "the result is not UTF-8"
+)

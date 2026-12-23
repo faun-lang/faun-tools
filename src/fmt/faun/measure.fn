@@ -1,0 +1,340 @@
+# Measures the source as if on one line, so that `layout` can ask how far what
+# follows a token reaches before the line may break.
+
+import structure {Piece, Brackets, Role.*, Place.*, Spread.*}
+import tokens {Gap.*}
+
+export {Measured, Reach, measure, begins_expression, is_break}
+
+# How far text reaches, each a position in the source as one line: to the next
+# chance to break before a `.`, to the one after it, after a `+` or `-`, after a
+# comparison and after `&` or `|`, each or a looser one; to the end of the value,
+# as at `then` or `->`; to the end of the case or of the value after `->`; to
+# the end of the element or line; and to the next bracket worth breaking.
+Reach = {
+  dot: Nat,
+  dots: Nat,
+  sum: Nat,
+  comparison: Nat,
+  term: Nat,
+  value: Nat,
+  whole: Nat,
+  item: Nat,
+  bracket: Nat,
+}
+
+# A token from `start` to `end`. The line it is on ends at `line_end`, though a
+# comma may ask for a break at `apart` before it: what is between commas is
+# measured as if on one line, since a bracket broken for its width has a comma at
+# its end when it is next read. `parts` is whether the token has such a break
+# before it, and `breaks` whether it has any. `strength` is
+# how loose the operator is, from 2 to 4, or 1 for a `.` that a chain may break
+# at, and 0 for what does not break. `fixed` is whether it is in a string. For an
+# opening bracket, `inside` is where its contents end and `tail` how far what
+# follows the closing one reaches, or `chain_tail` in a chain with a line for
+# each call.
+Measured = {
+  piece: Piece,
+  space: Bool,
+  breaks: Bool,
+  parts: Bool,
+  strength: Nat,
+  fixed: Bool,
+  start: Nat,
+  end: Nat,
+  line_end: Nat,
+  apart: Nat,
+  reach: Reach,
+  inside: Nat,
+  tail: Nat,
+  chain_tail: Nat,
+}
+
+# The narrowest contents worth a line of their own.
+worth_breaking : Nat
+worth_breaking = 10
+
+measure : List(Piece) -> List(Measured)
+measure(pieces) -> reached(placed(pieces))
+
+# `brackets` has the ones around, the innermost last.
+Placing = {
+  placed: List(Measured),
+  last: Role,
+  noted: Bool,
+  end: Nat,
+  brackets: List(Brackets),
+}
+
+# Places each token on the one line, and finds the breaks the source asks for.
+placed : List(Piece) -> List(Measured)
+placed(pieces) -> (
+  start = {placed: [], last: Separator, noted: False, end: 0, brackets: []}
+  pieces.fold(start, place).placed
+)
+
+place : (Placing, Piece) -> Placing
+place(state, piece)
+  if piece.role == Note then {
+    placed: state.placed.append(unreached(piece, state.end, state.end)),
+    noted: True,
+    *state,
+  }
+place(state, piece) -> (
+  {role, *} = piece
+  space = !(state.end == 0 | touches_next(state.last) | touches_last(role))
+  start = if space then state.end + 1 else state.end
+  end = start +
+    piece.text.count(|byte| (byte & 0xc0) != 0x80) +
+    (if piece.comma then 1 else 0)
+  brackets = state.brackets.last().ok_or({
+    touching: False,
+    spread: Broken,
+    sequence: False,
+    literals: False,
+  })
+  breaks = breaks(state.last, piece, brackets)
+  measured = {
+    space,
+    breaks: state.noted | breaks,
+    parts: !state.noted & breaks & brackets.sequence,
+    strength: strength(state.last, piece),
+    *unreached(piece, start, end),
+  }
+  brackets =
+    if closes(role) then state.brackets.keep(state.brackets.size() - 1)
+    else state.brackets
+  {
+    placed: state.placed.append(measured),
+    last: role,
+    noted: False,
+    end,
+    brackets: role is (
+      Open(opened) then brackets.append(opened)
+      Splice({opens: True, *}) then
+        brackets.append({
+          touching: False,
+          spread: Flat,
+          sequence: False,
+          literals: False,
+        })
+      _ then brackets
+    ),
+  }
+)
+
+unreached : (Piece, Nat, Nat) -> Measured
+unreached(piece, start, end) -> {
+  piece,
+  space: False,
+  breaks: False,
+  parts: False,
+  strength: 0,
+  fixed: False,
+  start,
+  end,
+  line_end: end,
+  apart: end,
+  reach: up_to(end),
+  inside: end,
+  tail: end,
+  chain_tail: end,
+}
+
+closes : Role -> Bool
+closes(role) -> role is (Closing(_) | Splice({closes: True, *}))
+
+strength : (Role, Piece) -> Nat
+strength(last, {role, text, *}) -> role is (
+  Infix({loose: True}) then 4
+  Infix(_) if text is (
+    ['=', '='] | ['!', '='] | ['<'] | ['>'] | ['<', '='] | ['>', '=']
+  ) then 3
+    if text is (['+'] | ['-']) then 2
+    else 0
+  Member if last is (Closing(_) | Try) then 1 else 0
+  _ then 0
+)
+
+# `next` is how far the text from the next token on reaches, and `line_end` where
+# its line ends. `outer` has the same for each bracket around, from after it.
+Reaching = {
+  measured: List(Measured),
+  next: Reach,
+  line_end: Nat,
+  apart: Nat,
+  opens: Result(Nat, [No]),
+  only: Bool,
+  separates: Bool,
+  outer: List({after: Reach, inside: Nat, end: Nat}),
+  splices: Nat,
+}
+
+# Finds how far the text from each token on reaches, from the last to the first.
+reached : List(Measured) -> List(Measured)
+reached(placed) -> (
+  end = placed.last().map(.end).ok_or(0)
+  start = {
+    measured: [],
+    next: up_to(end),
+    line_end: end,
+    apart: end,
+    opens: Error(No),
+    only: False,
+    separates: True,
+    outer: [],
+    splices: 0,
+  }
+  ends = [0, *placed.map(.end)]
+  state = placed.zip(ends)
+    .reverse()
+    .fold(start, |state, (token, before)| reach(state, token, before))
+  state.measured.reverse()
+)
+
+up_to : Nat -> Reach
+up_to(end) -> {
+  dot: end,
+  dots: end,
+  sum: end,
+  comparison: end,
+  term: end,
+  value: end,
+  whole: end,
+  item: end,
+  bracket: end,
+}
+
+# The reach of a value that ends at `end`, in a case and an element that go on.
+value_up_to : (Reach, Nat) -> Reach
+value_up_to({whole, item, *}, end) -> {whole, item, *up_to(end)}
+
+case_up_to : (Reach, Nat) -> Reach
+case_up_to({item, *}, end) -> {item, *up_to(end)}
+
+reach : (Reaching, Measured, Nat) -> Reaching
+reach(state, token, _)
+  if token.piece.role == Note then {measured: state.measured.append(token), *state}
+reach(state, token, before) -> (
+  {role, place, *} = token.piece
+  end = token.end
+  # A splice's end precedes its start here.
+  opened = if opens(role) then state.outer.last() else Error(Empty)
+  outer =
+    if opened.is_ok() then state.outer.keep(state.outer.size() - 1) else state.outer
+  after = opened.map(.after).ok_or(state.next)
+  splices =
+    if role is Splice({opens: True, *}) then state.splices - 1 else state.splices
+  fixed = splices > 0
+  inside = opened.map(.inside).ok_or(end)
+  # A bracket that opens after this token stays on its line.
+  hugged = state.opens.ok_or(end)
+  here = role is (
+    Infix(_) if !fixed then after_operator(after, token.strength, end, hugged)
+    Defines(_) |
+      Label(_) |
+      LambdaEnd |
+      Consequence |
+      ChoiceElse |
+      Otherwise |
+      Leave then value_up_to(after, hugged)
+    Separator if state.separates then up_to(end)
+    ChoiceValue | ChoiceGuard(_) then {whole: after.item, *after}
+    # One that contains only another is not worth it, as the other is.
+    Open(_) if !fixed & inside >= end + worth_breaking & !state.only then
+      {bracket: end, *after}
+    _ then after
+  )
+  contents_end = before
+  before = if role == Closing({comma: True}) then before + 1 else before
+  next = role is (
+    _ if closes(role) then up_to(before)
+    _ if place == Line then up_to(before)
+    Bounds if state.line_end == end then here
+    ChoiceGuard(_) | ChoiceCase | ChoiceElse | Bounds then case_up_to(here, before)
+    Otherwise then value_up_to(here, before)
+    Member if token.strength == 1 & !fixed then {dot: before, dots: here.dot, *here}
+    _ then here
+  )
+  {
+    measured: state.measured.append({
+      line_end: state.line_end,
+      apart: state.apart,
+      reach: here,
+      inside,
+      tail: after.sum.min(after.bracket),
+      chain_tail: after.dot.min(after.bracket),
+      fixed,
+      *token,
+    }),
+    next,
+    line_end: if token.breaks & !token.parts then before else state.line_end,
+    apart: if token.parts then before else state.apart,
+    opens: if role is Open(_) then Ok(end) else Error(No),
+    only: opened is Ok(bracket) &
+      role is Open(_) &
+      outer.last().map(.inside) == Ok(bracket.end),
+    separates: place == Element | closes(role),
+    outer: if closes(role) then outer.append({after: here, inside: contents_end, end})
+      else outer,
+    splices: if role is Splice({closes: True, *}) then splices + 1 else splices,
+  }
+)
+
+opens : Role -> Bool
+opens(role) -> role is (Open(_) | Splice({opens: True, *}))
+
+after_operator : (Reach, Nat, Nat, Nat) -> Reach
+after_operator(after, strength, end, hugged) -> strength is (
+  4 then {dot: end, dots: end, sum: end, comparison: end, term: end, *after}
+  3 then {dot: hugged, dots: end, sum: end, comparison: end, *after}
+  2 then {dot: end, dots: end, sum: end, *after}
+  _ then after
+)
+
+# Whether the source has a line break before a token and the style keeps it.
+# Between commas only the width decides.
+breaks : (Role, Piece, Brackets) -> Bool
+breaks(last, {role, place, gap, *}, {spread, sequence, literals, *})
+  if role is Closing(_) | last is Open(_) then spread != Flat
+  if place == Line then True
+  if sequence then place == Element & spread != Flat & !literals
+  else is_break(gap) & (can_break_after(last) | can_break_before(role, last))
+
+can_break_after : Role -> Bool
+can_break_after(role) -> role is (Infix(_) | Tests | Bounds) | begins_expression(role)
+
+# Whether an expression begins after a token with this role, so that a line that
+# starts there is one that others belong to.
+begins_expression : Role -> Bool
+begins_expression(role) -> role is (
+  Defines(_) | Consequence | ChoiceElse | Otherwise | Leave | LambdaEnd | Label(_)
+)
+
+can_break_before : (Role, Role) -> Bool
+can_break_before(role, last) -> role is (
+  Infix(_) | Tests | Bounds | Consequence | Otherwise | Leave then True
+  ChoiceValue | ChoiceGuard(_) | ChoiceCase | ChoiceElse then True
+  Member then last != Member
+  _ then False
+)
+
+touches_next : Role -> Bool
+touches_next(role) ->
+  role is (Open(_) | Member | Section | Prefix | LambdaStart | Splice({opens: True, *}))
+
+touches_last : Role -> Bool
+touches_last(role) -> role is (
+  Open({touching, *}) then touching
+  Closing(_) |
+    Separator |
+    Try |
+    Member |
+    LambdaEnd |
+    Label({field: True}) |
+    Splice({closes: True, *}) then True
+  _ then False
+)
+
+is_break : Gap -> Bool
+is_break(gap) -> gap is (LineBreak | BlankLine)
