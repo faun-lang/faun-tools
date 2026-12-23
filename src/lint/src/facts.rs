@@ -1,0 +1,408 @@
+//! What the rules read of a module: its syntax, and what the checker found.
+
+use faun_frontend::ast::{BinaryOp, Clause, ExprId, ExprKind, Name, Span, Statement, Tree};
+use faun_frontend::check::{Ty, View};
+use faun_frontend::typed::{
+    Clause as TypedClause, Definition, Expr, ExprKind as TypedKind, Function, Target,
+};
+use faun_frontend::{CheckedProgram, ModuleId, Symbol};
+use faun_syntax::ParsedFile;
+use rustc_hash::FxHashMap as HashMap;
+
+use crate::Edit;
+use crate::rules::Finding;
+
+/// The checked expressions and definitions of the package, by where each is
+/// written.
+pub(crate) struct Typed<'a> {
+    exprs: HashMap<(ModuleId, Span), &'a Expr>,
+    /// By name, a method's with its type's, as in `List.map`.
+    functions: HashMap<(ModuleId, &'a str), &'a Function>,
+}
+
+impl<'a> Typed<'a> {
+    pub(crate) fn of(checked: &'a CheckedProgram) -> Self {
+        let mut typed = Self {
+            exprs: HashMap::default(),
+            functions: HashMap::default(),
+        };
+        for function in &checked.program.functions {
+            let module = function.module;
+            let Definition::Body(clauses) = &function.definition else {
+                continue;
+            };
+            if !checked.context.package.contains(&module) {
+                continue;
+            }
+            let name = checked.context.symbols.spelling(function.name);
+            typed.functions.insert((module, name), function);
+            for expr in clauses.iter().flat_map(TypedClause::exprs) {
+                // Of expressions at one place, the outermost is what is
+                // written there, and the others are what it means.
+                expr.for_each_within(&mut |inner| {
+                    typed.exprs.entry((module, inner.span)).or_insert(inner);
+                });
+            }
+        }
+        typed
+    }
+}
+
+pub(crate) struct Facts<'a> {
+    pub(crate) checked: &'a CheckedProgram,
+    pub(crate) module: ModuleId,
+    pub(crate) source: &'a str,
+    pub(crate) syntax: &'a faun_syntax::Module,
+    pub(crate) comments: Vec<Span>,
+    typed: &'a Typed<'a>,
+    parents: HashMap<ExprId, ExprId>,
+    clauses: Vec<Name>,
+}
+
+/// How tightly an expression's parts are bound, loosest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Level {
+    /// An `if` or a lambda.
+    Whole,
+    /// `|`, `&`, `^` or `is`.
+    Connective,
+    Comparison,
+    /// A shift or arithmetic.
+    Arithmetic,
+    Prefix,
+    Postfix,
+}
+
+impl Level {
+    pub(crate) const fn of(op: BinaryOp) -> Self {
+        match op {
+            BinaryOp::Or | BinaryOp::Xor | BinaryOp::And => Self::Connective,
+            BinaryOp::Equal
+            | BinaryOp::NotEqual
+            | BinaryOp::Less
+            | BinaryOp::LessEqual
+            | BinaryOp::Greater
+            | BinaryOp::GreaterEqual => Self::Comparison,
+            BinaryOp::ShiftLeft
+            | BinaryOp::ShiftRight
+            | BinaryOp::Add
+            | BinaryOp::Subtract
+            | BinaryOp::Multiply
+            | BinaryOp::Divide
+            | BinaryOp::Remainder => Self::Arithmetic,
+        }
+    }
+}
+
+impl<'a> Facts<'a> {
+    pub(crate) fn new(
+        checked: &'a CheckedProgram,
+        module: ModuleId,
+        file: &'a ParsedFile<'a>,
+        typed: &'a Typed<'a>,
+    ) -> Self {
+        let mut outline = Outline::default();
+        faun_syntax::visit::walk_module(&mut outline, &file.module);
+        Self {
+            checked,
+            module,
+            source: file.source(),
+            syntax: &file.module,
+            comments: file.comments().collect(),
+            typed,
+            parents: outline.parents,
+            clauses: outline.clauses,
+        }
+    }
+
+    pub(crate) const fn tree(&self) -> &'a Tree {
+        &self.syntax.tree
+    }
+
+    pub(crate) fn kind(&self, expr: ExprId) -> ExprKind {
+        self.tree()[expr].kind
+    }
+
+    pub(crate) fn bare(&self, expr: ExprId) -> ExprKind {
+        self.kind(self.tree().bare(expr))
+    }
+
+    pub(crate) fn span(&self, expr: ExprId) -> Span {
+        self.tree()[expr].span
+    }
+
+    pub(crate) fn text(&self, expr: ExprId) -> &'a str {
+        self.span(expr).text(self.source)
+    }
+
+    /// What `whole` has after `part`, which begins it.
+    pub(crate) fn after(&self, part: ExprId, whole: ExprId) -> Span {
+        Span {
+            start: self.span(part).end,
+            end: self.span(whole).end,
+        }
+    }
+
+    pub(crate) fn parent(&self, expr: ExprId) -> Option<ExprId> {
+        self.parents.get(&expr).copied()
+    }
+
+    /// The checker keeps the place of the parentheses around a value.
+    pub(crate) fn typed(&self, mut expr: ExprId) -> Option<&'a Expr> {
+        while let Some(parent) = self.parent(expr)
+            && matches!(self.kind(parent), ExprKind::Paren(_))
+        {
+            expr = parent;
+        }
+        self.typed
+            .exprs
+            .get(&(self.module, self.span(expr)))
+            .copied()
+    }
+
+    /// A definition of this module, a method by a name such as `List.map`.
+    pub(crate) fn function(&self, name: &str) -> Option<&'a Function> {
+        self.typed.functions.get(&(self.module, name)).copied()
+    }
+
+    /// Whether `expr`, a call of `called`, is where the same type defines
+    /// `method`, which cannot call itself.
+    pub(crate) fn defines(&self, expr: ExprId, called: &str, method: &str) -> bool {
+        let at = self.span(expr).start;
+        self.function(called).is_some()
+            && self
+                .clauses
+                .iter()
+                .rev()
+                .find(|clause| clause.0.start <= at)
+                .is_some_and(|clause| clause.text(self.source) == method)
+    }
+
+    pub(crate) fn is_name(&self, expr: ExprId, word: &str) -> bool {
+        matches!(self.kind(expr), ExprKind::Name(name) if name.text(self.source) == word)
+    }
+
+    fn any_within(&self, expr: ExprId, test: &dyn Fn(ExprId) -> bool) -> bool {
+        let inside = |child| {
+            if self.any_within(child, test) {
+                Err(())
+            } else {
+                Ok(())
+            }
+        };
+        test(expr) || self.tree().try_for_each_child(expr, inside).is_err()
+    }
+
+    /// Whether `word` is written anywhere in `expr`.
+    pub(crate) fn reads(&self, expr: ExprId, word: &str) -> bool {
+        self.any_within(expr, &|inner| self.is_name(inner, word))
+    }
+
+    /// Whether evaluating `expr` performs an effect.
+    pub(crate) fn has_effect(&self, expr: ExprId) -> bool {
+        self.any_within(expr, &|inner| {
+            self.tree().is_effect_call(inner, self.source)
+        })
+    }
+
+    pub(crate) fn has_lambda(&self, expr: ExprId) -> bool {
+        self.any_within(expr, &|inner| {
+            matches!(self.kind(inner), ExprKind::Lambda(..))
+        })
+    }
+
+    pub(crate) fn is_argument(&self, expr: ExprId) -> bool {
+        self.parent(expr).is_some_and(|parent| {
+            matches!(
+                self.kind(parent),
+                ExprKind::Call(..) | ExprKind::Method { .. }
+            )
+        })
+    }
+
+    /// Whether a chain of members starts at a section's dot.
+    pub(crate) fn begins_section(&self, mut expr: ExprId) -> bool {
+        loop {
+            expr = match self.kind(expr) {
+                ExprKind::Member(inner, _)
+                | ExprKind::Try(inner)
+                | ExprKind::Method {
+                    receiver: inner, ..
+                } => inner,
+                ExprKind::Name(name) => return name.text(self.source) == ".",
+                _ => return false,
+            }
+        }
+    }
+
+    /// Whether `expr` is what its clause or lambda returns.
+    pub(crate) fn returns(&self, expr: ExprId) -> bool {
+        let Some(parent) = self.parent(expr) else {
+            return true;
+        };
+        match self.kind(parent) {
+            ExprKind::Lambda(..) | ExprKind::Return(_) => true,
+            ExprKind::Paren(_) => self.returns(parent),
+            ExprKind::If { condition, .. } => condition != expr && self.returns(parent),
+            ExprKind::Match(value, _) => value != expr && self.returns(parent),
+            ExprKind::Block(lines) => {
+                matches!(self.tree()[lines].last(), Some(&Statement::Value(last)) if last == expr)
+                    && self.returns(parent)
+            }
+            _ => false,
+        }
+    }
+
+    /// A finding that `text` can be written in the place of `expr`.
+    pub(crate) fn replaced(
+        &self,
+        expr: ExprId,
+        message: String,
+        text: String,
+        level: Level,
+    ) -> Finding {
+        let text = self.in_place(expr, text, level);
+        let span = self.span(expr);
+        Finding {
+            span,
+            message,
+            help: format!("write `{text}`"),
+            fix: Some(vec![Edit { span, text }]),
+        }
+    }
+
+    /// A finding that `test`, or its opposite, can be written in the place of
+    /// `expr`.
+    pub(crate) fn tested(
+        &self,
+        expr: ExprId,
+        message: String,
+        test: ExprId,
+        positive: bool,
+    ) -> Finding {
+        if positive {
+            let written = self.text(test).to_owned();
+            self.replaced(expr, message, written, self.level(test))
+        } else {
+            let written = format!("!{}", self.at_least(test, Level::Postfix));
+            self.replaced(expr, message, written, Level::Prefix)
+        }
+    }
+
+    pub(crate) fn ty(&self, expr: ExprId) -> Option<Ty> {
+        Some(self.typed(expr)?.ty)
+    }
+
+    pub(crate) fn is_named(ty: Ty, name: Symbol) -> bool {
+        matches!(ty.view(), View::Named(named, _) if named == name)
+    }
+
+    /// The standard library's name for what `expr` calls, such as `List.map`.
+    pub(crate) fn called(&self, expr: ExprId) -> Option<&'a str> {
+        let symbol = match &self.typed(expr)?.kind {
+            TypedKind::Method(Target::Direct(symbol), _) => *symbol,
+            TypedKind::Call(head, _) => match head.kind {
+                TypedKind::Function(symbol) => symbol,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        self.standard(symbol)
+    }
+
+    pub(crate) fn standard(&self, symbol: Symbol) -> Option<&'a str> {
+        let symbols = &self.checked.context.symbols;
+        symbols
+            .text(symbol)
+            .starts_with("Mstd_")
+            .then(|| symbols.spelling(symbol))
+    }
+
+    /// The `True` or `False` that `expr` is.
+    pub(crate) fn boolean(&self, expr: ExprId) -> Option<bool> {
+        let TypedKind::Constructor(name) = self.typed(expr)?.kind else {
+            return None;
+        };
+        let prelude = &self.checked.context.prelude;
+        if name == prelude.bool_true {
+            Some(true)
+        } else {
+            (name == prelude.bool_false).then_some(false)
+        }
+    }
+
+    pub(crate) fn level(&self, expr: ExprId) -> Level {
+        match self.kind(expr) {
+            ExprKind::If { .. } | ExprKind::Lambda(..) => Level::Whole,
+            ExprKind::Is(..) | ExprKind::Match(..) => Level::Connective,
+            ExprKind::Binary { op, .. } => Level::of(op),
+            ExprKind::Unary(..) => Level::Prefix,
+            _ => Level::Postfix,
+        }
+    }
+
+    /// `expr` as written, in parentheses if it binds more loosely than
+    /// `level`.
+    pub(crate) fn at_least(&self, expr: ExprId, level: Level) -> String {
+        let text = self.text(expr);
+        if self.level(expr) < level {
+            format!("({text})")
+        } else {
+            text.to_owned()
+        }
+    }
+
+    /// The loosest an expression can be in the place of `expr`.
+    pub(crate) fn needed(&self, expr: ExprId) -> Level {
+        let Some(parent) = self.parent(expr) else {
+            return Level::Whole;
+        };
+        match self.kind(parent) {
+            ExprKind::Binary { op, .. } => match Level::of(op) {
+                Level::Connective => Level::Comparison,
+                Level::Comparison => Level::Arithmetic,
+                _ => Level::Prefix,
+            },
+            ExprKind::Is(..) => Level::Comparison,
+            ExprKind::Match(value, _) if value == expr => Level::Comparison,
+            ExprKind::Unary(..)
+            | ExprKind::Try(_)
+            | ExprKind::Member(..)
+            | ExprKind::Build { .. } => Level::Postfix,
+            ExprKind::Method { receiver, .. } if receiver == expr => Level::Postfix,
+            ExprKind::Call(head, _) if head == expr => Level::Postfix,
+            _ => Level::Whole,
+        }
+    }
+
+    /// `text`, which binds as tightly as `level`, written in the place of
+    /// `expr`.
+    pub(crate) fn in_place(&self, expr: ExprId, text: String, level: Level) -> String {
+        if level < self.needed(expr) {
+            format!("({text})")
+        } else {
+            text
+        }
+    }
+}
+
+#[derive(Default)]
+struct Outline {
+    parents: HashMap<ExprId, ExprId>,
+    /// In the order written.
+    clauses: Vec<Name>,
+}
+
+impl faun_syntax::visit::Visit for Outline {
+    fn clause(&mut self, tree: &Tree, clause: &Clause) {
+        self.clauses.push(clause.name);
+        faun_syntax::visit::walk_clause(self, tree, clause);
+    }
+
+    fn expr(&mut self, tree: &Tree, expr: ExprId) {
+        tree.for_each_child(expr, |child| {
+            self.parents.insert(child, expr);
+        });
+        faun_syntax::visit::walk_expr(self, tree, expr);
+    }
+}

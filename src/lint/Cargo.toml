@@ -1,0 +1,14 @@
+[package]
+name = "faun-lint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The Faun linter: spellings and names that have a plainly better one"
+
+[dependencies]
+faun-frontend.workspace = true
+faun-syntax.workspace = true
+rustc-hash.workspace = true
+
+[lints]
+workspace = true

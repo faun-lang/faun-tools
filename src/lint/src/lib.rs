@@ -1,0 +1,92 @@
+//! Finds spellings and names that have a plainly better one.
+
+mod facts;
+mod rules;
+
+use faun_frontend::ast::Span;
+use faun_frontend::diagnostic::Diagnostic;
+use faun_frontend::{CheckedProgram, ModuleId};
+
+use facts::{Facts, Typed};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lint {
+    /// The rule's name.
+    pub rule: &'static str,
+    pub module: ModuleId,
+    pub span: Span,
+    pub diagnostic: Diagnostic,
+    pub fix: Option<Fix>,
+}
+
+/// Replaces the text at `span` with `text`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub span: Span,
+    pub text: String,
+}
+
+/// Edits to one module, which belong together and do not overlap.
+pub type Fix = Vec<Edit>;
+
+/// A module's text after its fixes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fixed {
+    pub text: String,
+    pub applied: usize,
+}
+
+/// Applies each of a module's fixes that touches no earlier one.
+pub fn apply<'a>(source: &str, fixes: impl IntoIterator<Item = &'a Fix>) -> Fixed {
+    let mut edits: Vec<&Edit> = Vec::new();
+    let mut taken: Vec<Span> = Vec::new();
+    let mut applied = 0;
+    for fix in fixes {
+        let Some(whole) = extent(fix) else { continue };
+        if taken
+            .iter()
+            .any(|other| whole.start <= other.end && other.start <= whole.end)
+        {
+            continue;
+        }
+        taken.push(whole);
+        edits.extend(fix);
+        applied += 1;
+    }
+    edits.sort_by_key(|edit| edit.span);
+    let mut text = String::with_capacity(source.len());
+    let mut kept = Span::default();
+    for edit in edits {
+        kept.end = edit.span.start;
+        text.push_str(kept.text(source));
+        text.push_str(&edit.text);
+        kept.start = edit.span.end;
+    }
+    kept.end = Span::new(0, source.len()).end;
+    text.push_str(kept.text(source));
+    Fixed { text, applied }
+}
+
+/// From the first edit's start to the last one's end.
+fn extent(fix: &Fix) -> Option<Span> {
+    Some(Span {
+        start: fix.iter().map(|edit| edit.span.start).min()?,
+        end: fix.iter().map(|edit| edit.span.end).max()?,
+    })
+}
+
+/// The lints of the package's own modules, in source order.
+#[must_use]
+pub fn lint(checked: &CheckedProgram) -> Vec<Lint> {
+    let typed = Typed::of(checked);
+    let mut lints = Vec::new();
+    for &module in &checked.context.package {
+        let source = checked.context.source(module);
+        let Ok(file) = faun_syntax::parse_file(source.text()) else {
+            continue;
+        };
+        let facts = Facts::new(checked, module, &file, &typed);
+        lints.extend(rules::all(&facts));
+    }
+    lints
+}
