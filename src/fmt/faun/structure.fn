@@ -72,18 +72,18 @@ Hug : [
   inspect : Hug -> Str
 )
 
-# A block that opens at `opener`, and where the text ends that has to fit on the
-# line: at a bracket further in if the block contains only that. `loosely` is
-# whether it is a tuple beside other elements or in a lambda, which goes on a line
-# of its own if it fits there.
-Held = {opener: Nat, head: Nat, loosely: Bool}
+# A block or a call that opens at `opener`, whose text up to there has to fit on the
+# line. `loosely` is whether it goes on a line of its own if it fits there: a tuple
+# beside other elements or in a lambda, or a call in a chain.
+Held = {opener: Nat, loosely: Bool}
 
-# What the element being read is so far: a name, a bracket or a call that opens at
-# `opener`, a lambda's parameters or its body.
+# What the element being read is so far: a name, a bracket that opens at `opener`,
+# a chain of the calls that open at `openers`, a lambda's parameters or its body.
 Shape : [
   Mixed,
   Path,
-  Bracketed({opener: Nat, call: Bool}),
+  Bracketed(Nat),
+  Calls(List(Nat)),
   Parameters,
   Body({bars: Nat, block: Result(Nat, [Unheld])}),
 ]
@@ -297,18 +297,20 @@ closed(state, kind) -> (
 )
 
 # What the bracket just read ends with that it can hold on to. Only a call holds on
-# to a lambda, to a call or to a block after other elements, and to no block if
-# another element is one, so that alike elements are written alike.
+# to a lambda or to a block after other elements, and to no block if another element
+# is one, so that alike elements are written alike. Of a chain, it is the only call
+# that itself holds on to something.
 hug_of : (List(Piece), Frame, Bool) -> Hug
 hug_of(pieces, frame, touching) -> frame.shape is (
-  Bracketed({opener, call: False}) if frame.commas == 0 | frame.blocks == 1 then
+  Bracketed(opener) if frame.commas == 0 | frame.blocks == 1 then
     held(pieces, opener)
       .map(|held| Block({loosely: held.loosely & frame.commas > 0, *held}))
       .ok_or(Loose)
-  Bracketed({opener, call: True}) if touching & frame.commas == 0 then
-    hug_at(pieces, opener) is (
-      Loose then Loose
-      hug then Block({opener, head: head_of(hug), loosely: False})
+  Calls([opener]) if frame.commas == 0 then Block({opener, loosely: False})
+  Calls(openers) if frame.commas == 0 then
+    openers.keep_if(|opener| hug_at(pieces, opener) != Loose) is (
+      [opener] then Block({opener, loosely: True})
+      _ then Loose
     )
   Body({bars, block}) if touching then
     Lambda({bars, body: block.try_map(|opener| held(pieces, opener))})
@@ -318,24 +320,14 @@ hug_of(pieces, frame, touching) -> frame.shape is (
 # The block that opens at a position, unless it is a value in parentheses.
 held : (List(Piece), Nat) -> Result(Held, [Unheld])
 held(pieces, opener) -> pieces.get(opener) is (
-  Ok({role: Open({sequence, spread, hug, *}), text, *}) if sequence |
-    spread != Flat then (
-    head = if hug is Block({head, *}) then head else opener
-    Ok({opener, head, loosely: sequence & text == ['(']})
-  )
+  Ok({role: Open({sequence, spread, *}), text, *}) if sequence | spread != Flat then
+    Ok({opener, loosely: sequence & text == ['(']})
   _ then Error(Unheld)
 )
 
 hug_at : (List(Piece), Nat) -> Hug
 hug_at(pieces, opener) ->
   if pieces.get(opener).map(.role) is Ok(Open({hug, *})) then hug else Loose
-
-head_of : Hug -> Nat
-head_of(hug) -> hug is (
-  Loose then 0
-  Block({head, *}) then head
-  Lambda({bars, *}) then bars
-)
 
 # How the brackets being read must be spread, which width may add to.
 spread_of : State -> Spread
@@ -427,13 +419,16 @@ next_shape : (Shape, Role, Place, {at: Nat, last_at: Nat}) -> Shape
 next_shape(shape, Closing(_), _, _) -> shape
 next_shape(_, role, Element, {at, *}) -> role is (
   Operand then Path
-  Open(_) then Bracketed({opener: at, call: False})
+  Open(_) then Bracketed(at)
   LambdaStart then Parameters
   _ then Mixed
 )
 next_shape(shape, role, _, {at, last_at}) -> shape is (
   Path if role is (Operand | Member) then Path
-    if role is Open(_) then Bracketed({opener: at, call: True})
+    if role is Open(_) then Calls([at])
+    else Mixed
+  Calls(openers) if role is (Operand | Member) then shape
+    if role is Open({touching: True, *}) then Calls(openers.append(at))
     else Mixed
   Parameters if role == LambdaEnd then Body({bars: at, block: Error(Unheld)})
     else Parameters

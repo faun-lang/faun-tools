@@ -208,17 +208,17 @@ opened(token, outer, {column, tail, line}) -> token.piece.role is (
 hug : (Measured, Nat, Frame) -> Result(Frame, [Unheld])
 hug(token, column, frame) -> (
   is_whole = token.inside <= token.line_end
-  reaches = |head|
-    head <= token.line_end.min(token.apart) & column + head <= limit + token.start
+  reaches = |end|
+    end <= token.line_end.min(token.apart) & column + end <= limit + token.start
   # Whether the text after a position fits on a line of its own.
   fits_below = |from|
     is_whole &
       token.inside <= token.apart &
       frame.contents + token.inside <= limit + from
   token.hug is (
-    Block({opener, head, loosely}) if reaches(head) &
+    Block({opener, loosely}) if reaches(opener) &
       !(loosely & fits_below(token.end)) then Ok({held: opener, *frame})
-    Lambda({bars, body: Ok({opener, head, loosely})}) if reaches(head) &
+    Lambda({bars, body: Ok({opener, loosely})}) if reaches(opener) &
       !(loosely & fits_below(bars + 1)) then Ok({held: opener, *frame})
     Lambda({bars, body}) if reaches(bars) &
       (is_whole | body.is_error()) &

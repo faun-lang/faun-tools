@@ -37,6 +37,8 @@ and left as it is.
   )
   ```
 
+- **A bracket that contains only another** takes no lines of its own: `Ok(walk(`
+  opens both, and `))` closes them.
 - **A comma before a closing bracket,** as in `[a, b,]`, keeps the elements apart
   though they would fit.
 - **A block of two lines or more** has a line for each, and so have arms.
@@ -86,7 +88,9 @@ Each step is taken only where the line, or what is left of it, is still too wide
 5. **The first bracket that does not fit** is broken, as above, unless its
    contents are under ten columns. A call holds on to a tuple only if that is too
    long for a line of its own, and to a record or a list only if no other argument
-   is a tuple, a record or a list.
+   is a tuple, a record or a list. A chain in a bracket stays on its line if one
+   of its calls holds on to an argument and the chain is too long for a line of
+   its own.
 
 A string, and a line with none of these, stays as wide as it is.
 

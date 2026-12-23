@@ -72,11 +72,12 @@ located(hug, measured) -> (
   is_worth_it = |opener| measured.get(opener).map(is_breakable) == Ok(True)
   hug is (
     Block(held) if is_worth_it(held.opener) then
-      Block({opener: end(held.opener), head: end(held.head), *held})
-    Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener) then Lambda({
-      bars: end(bars),
-      body: Ok({opener: end(held.opener), head: end(held.head), *held}),
-    })
+      Block({opener: end(held.opener), *held})
+    Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener) then
+      Lambda({
+        bars: end(bars),
+        body: Ok({opener: end(held.opener), *held}),
+      })
     Lambda({bars, *}) then Lambda({bars: end(bars), body: Error(Unheld)})
     _ then Loose
   )

@@ -219,6 +219,20 @@ const HELD: &[(&str, &str)] = &[
         "x = g(h({\n  a: N,\n  b: N,\n}))\n",
     ),
     ("x = g(h(|a| N + N + 1))", "x = g(h(|a|\n  N + N + 1\n))\n"),
+    ("x = [g(N, N, 1)]", "x = [g(\n  N, N, 1\n)]\n"),
+    (
+        "x = g(h(N, N, 1234567))",
+        "x = g(h(\n  N,\n  N,\n  1234567,\n))\n",
+    ),
+    // A chain, only if it does not fit on a line of its own.
+    (
+        "x = g(N.b(|a| N + a).c(1))",
+        "x = g(N.b(|a|\n  N + a\n).c(1))\n",
+    ),
+    (
+        "x = g(a.b(|a| N + 1).c(1234567890123456789012345678))",
+        "x = g(\n  a.b(|a| N + 1).c(1234567890123456789012345678)\n)\n",
+    ),
     // The last of several.
     ("x = g(a, {b: N, c: N})", "x = g(a, {\n  b: N, c: N\n})\n"),
     (
