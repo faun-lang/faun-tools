@@ -6,7 +6,7 @@
 
 import tokens {Token, Kind.*, Gap.*, tokenize}
 
-export {Piece, Brackets, Role.*, Place.*, Spread.*, structure}
+export {Piece, Brackets, Hug.*, Role.*, Place.*, Spread.*, structure}
 
 # What a token does in its line.
 Role : [
@@ -58,7 +58,35 @@ Place : [Line, Element, Inside].(
 # A pair of brackets, `touching` where they are part of the operand before them,
 # `sequence` where commas separate what they contain, and `literals` where that is
 # numbers, characters and tuples of them.
-Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool}
+Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool, hug: Hug}
+
+# What a call ends with that can have lines of its own while the rest stays on
+# the line of the call, with where each token is.
+Hug : [
+  Loose,
+  Block(Held),
+  # A lambda, whose body goes below its bars or is itself a block.
+  Lambda({bars: Nat, body: Result(Held, [Unheld])}),
+].(
+  equals : (Hug, Hug) -> Bool
+  inspect : Hug -> Str
+)
+
+# A block that opens at `opener`, and where the text ends that has to fit on the
+# line: at a bracket further in if the block contains only that. `loosely` is
+# whether it is a tuple beside other elements or in a lambda, which goes on a line
+# of its own if it fits there.
+Held = {opener: Nat, head: Nat, loosely: Bool}
+
+# What the element being read is so far: a name, a bracket or a call that opens at
+# `opener`, a lambda's parameters or its body.
+Shape : [
+  Mixed,
+  Path,
+  Bracketed({opener: Nat, call: Bool}),
+  Parameters,
+  Body({bars: Nat, block: Result(Nat, [Unheld])}),
+]
 
 # How a bracket's contents are written: on the line of the bracket, together on
 # one of their own, on one for each element, or on lines with as many as fit.
@@ -94,7 +122,8 @@ Choice : [Absent, Condition, Result].(
 # The bracket being read. `opener` is its position, `lines` how many lines it
 # contains, `first` whether nothing is read yet, `starts_broken` whether a line
 # break follows it, and `noted` whether it contains a comment. `literals` is
-# whether every element is a number, a character or a tuple of them.
+# whether every element is a number, a character or a tuple of them. `shape` is
+# that of the last element, and `blocks` how many begin with a bracket.
 Frame = {
   form: Form,
   opener: Nat,
@@ -106,6 +135,8 @@ Frame = {
   starts_broken: Bool,
   noted: Bool,
   literals: Bool,
+  shape: Shape,
+  blocks: Nat,
 }
 
 # `last` is the token before, comments aside, and `last_at` its position.
@@ -138,7 +169,7 @@ structure(tokens) -> (
 )
 expect roles("f(a) -> -a") == Ok([
   Operand,
-  Open({touching: True, spread: Flat, sequence: True, literals: False}),
+  Open({touching: True, spread: Flat, sequence: True, literals: False, hug: Loose}),
   Operand,
   Closing({comma: True}),
   Defines({arrow: True}),
@@ -168,6 +199,8 @@ empty_frame(form, opener) -> {
   starts_broken: False,
   noted: False,
   literals: True,
+  shape: Mixed,
+  blocks: 0,
 }
 
 step : (State, Token) -> Result(State, [Unbalanced])
@@ -205,6 +238,10 @@ step(state, {kind, text, gap}) -> (
           kind == ParenOpen |
           is_literal(text)
       ),
+      shape: next_shape(frame.shape, role, place, {at, last_at: state.last_at}),
+      blocks: if place == Element & kind.opens() & kind != StringStart then
+          frame.blocks + 1
+        else frame.blocks,
       *frame,
     },
     last: kind,
@@ -246,6 +283,9 @@ closed(state, kind) -> (
           spread,
           sequence: is_sequence(frame),
           literals: frame.literals,
+          hug: if touching | frame.commas == 0 then
+              hug_of(state.pieces, frame, touching)
+            else Loose,
         })
         role then role
       ),
@@ -254,6 +294,47 @@ closed(state, kind) -> (
     .update(state.last_at, |piece| {comma: needs_comma, *piece})
   outer = {literals: outer.literals & frame.literals, *outer}
   Ok({pieces, frame: outer, outer: state.outer.keep(state.outer.size() - 1), *state})
+)
+
+# What the bracket just read ends with that it can hold on to. Only a call holds on
+# to a lambda, to a call or to a block after other elements, and to no block if
+# another element is one, so that alike elements are written alike.
+hug_of : (List(Piece), Frame, Bool) -> Hug
+hug_of(pieces, frame, touching) -> frame.shape is (
+  Bracketed({opener, call: False}) if frame.commas == 0 | frame.blocks == 1 then
+    held(pieces, opener)
+      .map(|held| Block({loosely: held.loosely & frame.commas > 0, *held}))
+      .ok_or(Loose)
+  Bracketed({opener, call: True}) if touching & frame.commas == 0 then
+    hug_at(pieces, opener) is (
+      Loose then Loose
+      hug then Block({opener, head: head_of(hug), loosely: False})
+    )
+  Body({bars, block}) if touching then
+    Lambda({bars, body: block.try_map(|opener| held(pieces, opener))})
+  _ then Loose
+)
+
+# The block that opens at a position, unless it is a value in parentheses.
+held : (List(Piece), Nat) -> Result(Held, [Unheld])
+held(pieces, opener) -> pieces.get(opener) is (
+  Ok({role: Open({sequence, spread, hug, *}), text, *}) if sequence |
+    spread != Flat then (
+    head = if hug is Block({head, *}) then head else opener
+    Ok({opener, head, loosely: sequence & text == ['(']})
+  )
+  _ then Error(Unheld)
+)
+
+hug_at : (List(Piece), Nat) -> Hug
+hug_at(pieces, opener) ->
+  if pieces.get(opener).map(.role) is Ok(Open({hug, *})) then hug else Loose
+
+head_of : Hug -> Nat
+head_of(hug) -> hug is (
+  Loose then 0
+  Block({head, *}) then head
+  Lambda({bars, *}) then bars
 )
 
 # How the brackets being read must be spread, which width may add to.
@@ -306,7 +387,13 @@ role_of({frame, last, *}, {kind, text, *}, place) -> (
     StringMiddle then Splice({opens: True, closes: True})
     StringEnd then Splice({opens: False, closes: True})
     CallOpen | ParenOpen | BracketOpen | BraceOpen then
-      Open({touching: kind == CallOpen, spread: Flat, sequence: False, literals: False})
+      Open({
+        touching: kind == CallOpen,
+        spread: Flat,
+        sequence: False,
+        literals: False,
+        hug: Loose,
+      })
     Close then Keyword
     Comma then Separator
     Colon then Label({field: frame.form == Fields})
@@ -333,6 +420,26 @@ role_of({frame, last, *}, {kind, text, *}, place) -> (
     Where then Bounds
     Expect | Import | Directive then Keyword
   )
+)
+
+# The shape of an element with the token at `at` read, after the one at `last_at`.
+next_shape : (Shape, Role, Place, {at: Nat, last_at: Nat}) -> Shape
+next_shape(shape, Closing(_), _, _) -> shape
+next_shape(_, role, Element, {at, *}) -> role is (
+  Operand then Path
+  Open(_) then Bracketed({opener: at, call: False})
+  LambdaStart then Parameters
+  _ then Mixed
+)
+next_shape(shape, role, _, {at, last_at}) -> shape is (
+  Path if role is (Operand | Member) then Path
+    if role is Open(_) then Bracketed({opener: at, call: True})
+    else Mixed
+  Parameters if role == LambdaEnd then Body({bars: at, block: Error(Unheld)})
+    else Parameters
+  Body({bars, *}) if role is Open(_) & last_at == bars then Body({bars, block: Ok(at)})
+    else Body({bars, block: Error(Unheld)})
+  _ then Mixed
 )
 
 next_choice : (Choice, Role, Place) -> Choice

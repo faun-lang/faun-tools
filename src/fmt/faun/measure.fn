@@ -1,10 +1,10 @@
 # Measures the source as if on one line, so that `layout` can ask how far what
 # follows a token reaches before the line may break.
 
-import structure {Piece, Brackets, Role.*, Place.*, Spread.*}
+import structure {Piece, Brackets, Hug.*, Role.*, Place.*, Spread.*}
 import tokens {Gap.*}
 
-export {Measured, Reach, measure, begins_expression, is_break}
+export {Measured, Reach, measure, worth_breaking, begins_expression, is_break}
 
 # How far text reaches, each a position in the source as one line: to the next
 # chance to break before a `.`, to the one after it, after a `+` or `-`, after a
@@ -32,7 +32,7 @@ Reach = {
 # at, and 0 for what does not break. `fixed` is whether it is in a string. For an
 # opening bracket, `inside` is where its contents end and `tail` how far what
 # follows the closing one reaches, or `chain_tail` in a chain with a line for
-# each call.
+# each call. `hug` is what it can hold on to, with where each token ends.
 Measured = {
   piece: Piece,
   space: Bool,
@@ -48,6 +48,7 @@ Measured = {
   inside: Nat,
   tail: Nat,
   chain_tail: Nat,
+  hug: Hug,
 }
 
 # The narrowest contents worth a line of their own.
@@ -55,7 +56,35 @@ worth_breaking : Nat
 worth_breaking = 10
 
 measure : List(Piece) -> List(Measured)
-measure(pieces) -> reached(placed(pieces))
+measure(pieces) -> (
+  measured = reached(placed(pieces))
+  measured.map(|token| token.piece.role is (
+    Open({hug, *}) then {hug: located(hug, measured), *token}
+    _ then token
+  ))
+)
+
+# What a bracket can hold on to, with where each token ends instead of which it
+# is, and without a block too narrow to be worth breaking.
+located : (Hug, List(Measured)) -> Hug
+located(hug, measured) -> (
+  end = |at| measured.get(at).map(.end).ok_or(0)
+  is_worth_it = |opener| measured.get(opener).map(is_breakable) == Ok(True)
+  hug is (
+    Block(held) if is_worth_it(held.opener) then
+      Block({opener: end(held.opener), head: end(held.head), *held})
+    Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener) then Lambda({
+      bars: end(bars),
+      body: Ok({opener: end(held.opener), head: end(held.head), *held}),
+    })
+    Lambda({bars, *}) then Lambda({bars: end(bars), body: Error(Unheld)})
+    _ then Loose
+  )
+)
+
+is_breakable : Measured -> Bool
+is_breakable({piece: {role, *}, end, inside, *}) ->
+  role is Open({spread: Broken, *}) | inside >= end + worth_breaking
 
 # `brackets` has the ones around, the innermost last.
 Placing = {
@@ -92,6 +121,7 @@ place(state, piece) -> (
     spread: Broken,
     sequence: False,
     literals: False,
+    hug: Loose,
   })
   breaks = breaks(state.last, piece, brackets)
   measured = {
@@ -117,6 +147,7 @@ place(state, piece) -> (
           spread: Flat,
           sequence: False,
           literals: False,
+          hug: Loose,
         })
       _ then brackets
     ),
@@ -139,6 +170,7 @@ unreached(piece, start, end) -> {
   inside: end,
   tail: end,
   chain_tail: end,
+  hug: Loose,
 }
 
 closes : Role -> Bool

@@ -21,6 +21,22 @@ and left as it is.
   its line if they fit there, and otherwise together on a line of their own.
   Where that is too long, each has a line, with a comma after the last. Numbers
   and characters, and tuples of them, fill lines instead.
+- **A call holds on to what it ends with.** A lambda, a record, a list or a block
+  that is its last argument opens on the line of the call and closes with it, if
+  the text before fits there. A lambda's body that is none of these goes below
+  its bars, and the `)` on a line of its own:
+
+  ```faun
+  main!(Host({
+    stdin: Stdin,
+    stdout: Stdout,
+  }))
+
+  sums = rows.fold(0, |sum, row|
+    sum + row.width * row.height
+  )
+  ```
+
 - **A comma before a closing bracket,** as in `[a, b,]`, keeps the elements apart
   though they would fit.
 - **A block of two lines or more** has a line for each, and so have arms.
@@ -67,9 +83,10 @@ Each step is taken only where the line, or what is left of it, is still too wide
 3. **The loosest operators** each end a line: `&` and `|`, then a comparison, then
    `+` and `-`. A comparison does only if its right side then fits.
 4. **A chain** of two calls or more on the result of another gets a line for each.
-5. **The first bracket that does not fit** is broken, as above. A block in it
-   keeps its lines, so such contents are never together on one. A bracket whose
-   contents are under ten columns, or are one other bracket, is left.
+5. **The first bracket that does not fit** is broken, as above, unless its
+   contents are under ten columns. A call holds on to a tuple only if that is too
+   long for a line of its own, and to a record or a list only if no other argument
+   is a tuple, a record or a list.
 
 A string, and a line with none of these, stays as wide as it is.
 

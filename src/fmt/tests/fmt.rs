@@ -145,7 +145,7 @@ fn sources_have_one_layout() {
 
 /// Lines past the widest, where `N` is a name of 38 letters, each with what it
 /// becomes.
-const WIDE: [(&str, &str); 23] = [
+const WIDE: &[(&str, &str)] = &[
     ("f(N) -> g(N, 12345)", "f(N) ->\n  g(N, 12345)\n"),
     // What a bracket contains has a line of its own if it fits there, to the
     // last column, and is on the bracket's line again once it fits there.
@@ -157,17 +157,11 @@ const WIDE: [(&str, &str); 23] = [
     ("x = g(\n  N, 12345\n)", "x = g(N, 12345)\n"),
     // What it contains that is in brackets fits there too.
     ("x = (N, N, [a, b])", "x = (\n  N, N, [a, b]\n)\n"),
-    ("x = g({a: N, b: N})", "x = g({\n  a: N, b: N\n})\n"),
-    ("f(N, N, [a]) -> 1", "f(\n  N, N, [a]\n) -> 1\n"),
     ("export {N, N, a}", "export {\n  N, N, a\n}\n"),
     // A comma at the end and a comment keep a line for each.
     ("x = g(N, N, 12345,)", "x = g(\n  N,\n  N,\n  12345,\n)\n"),
     ("x = g(N, N, # b\n1)", "x = g(\n  N,\n  N,  # b\n  1,\n)\n"),
-    // A block as the last argument stays on the line of the call.
-    (
-        "x = g(N, N, (\n  a = 1\n  a\n))",
-        "x = g(N, N, (\n  a = 1\n  a\n))\n",
-    ),
+    ("x = g(N, N, [a, b])", "x = g(\n  N, N, [a, b]\n)\n"),
     ("import m {N, N, N}", "import m {\n  N,\n  N,\n  N,\n}\n"),
     ("x = N == 1 & N == 2", "x = N == 1 &\n  N == 2\n"),
     (
@@ -199,7 +193,7 @@ const WIDE: [(&str, &str); 23] = [
     // What breaks for its width is measured the same when it is read again.
     (
         "f(a) -> a.g(|b|\n  if b then h(N, N, 1,)\n  else [])",
-        "f(a) -> a.g(\n  |b|\n    if b then h(\n      N,\n      N,\n      1,\n    )\n    else [],\n)\n",
+        "f(a) -> a.g(|b|\n  if b then h(\n    N,\n    N,\n    1,\n  )\n  else []\n)\n",
     ),
     (
         "x = if a then f(N, N, 1, 2, 3) else []",
@@ -212,8 +206,59 @@ const WIDE: [(&str, &str); 23] = [
 
 #[test]
 fn wide_lines_are_broken_where_they_can_be() {
+    assert_layout(WIDE);
+}
+
+/// Calls past the widest line, `N` as in `WIDE`, that hold on to their last
+/// argument.
+const HELD: &[(&str, &str)] = &[
+    // The only argument, however many calls it is in.
+    ("x = g(h({a: N, b: N}))", "x = g(h({\n  a: N, b: N\n}))\n"),
+    (
+        "x = g(h({a: N, b: N,}))",
+        "x = g(h({\n  a: N,\n  b: N,\n}))\n",
+    ),
+    ("x = g(h(|a| N + N + 1))", "x = g(h(|a|\n  N + N + 1\n))\n"),
+    // The last of several.
+    ("x = g(a, {b: N, c: N})", "x = g(a, {\n  b: N, c: N\n})\n"),
+    (
+        "x = g(1, |a| N + N + 1) == 2",
+        "x = g(1, |a|\n  N + N + 1\n) == 2\n",
+    ),
+    (
+        "x = g(1, |a| {b: N, c: N})",
+        "x = g(1, |a| {\n  b: N, c: N\n})\n",
+    ),
+    (
+        "x = g(N, N, (\n  a = 1\n  a\n))",
+        "x = g(N, N, (\n  a = 1\n  a\n))\n",
+    ),
+    ("g(N, a, {b, c: N}) -> 1", "g(N, a, {\n  b, c: N\n}) -> 1\n"),
+    // A tuple only if it does not fit on a line of its own.
+    ("x = g(1, |a| (N, N))", "x = g(1, |a|\n  (N, N)\n)\n"),
+    (
+        "x = g(|a| (N, N, 1234567))",
+        "x = g(|a| (\n  N,\n  N,\n  1234567,\n))\n",
+    ),
+    // Not where another argument is written alike, or the text before is wide.
+    (
+        "x = g({a: N}, {b: N, c: 1})",
+        "x = g(\n  {a: N},\n  {b: N, c: 1},\n)\n",
+    ),
+    (
+        "x = g(N, N, |a| (\n  b = a\n  b\n))",
+        "x = g(\n  N,\n  N,\n  |a| (\n    b = a\n    b\n  ),\n)\n",
+    ),
+];
+
+#[test]
+fn a_call_holds_on_to_its_last_argument() {
+    assert_layout(HELD);
+}
+
+fn assert_layout(cases: &[(&str, &str)]) {
     let name = "n".repeat(38);
-    for (source, expected) in WIDE {
+    for (source, expected) in cases {
         let source = source.replace('N', &name);
         assert_eq!(formatted(&source), expected.replace('N', &name));
     }
