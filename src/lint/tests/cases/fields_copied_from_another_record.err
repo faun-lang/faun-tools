@@ -1,0 +1,50 @@
+lint: these fields are copied from `ship`
+ --> fields_copied_from_another_record.fn:7:30
+  |
+7 |   sailed(ship, port) -> Ship({name: ship.name, crew: ship.crew, cargo: ship.cargo, port})
+  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: end with `*ship`
+
+lint: these fields are copied from `boat`
+  --> fields_copied_from_another_record.fn:11:24
+   |
+11 | renamed(boat, name) -> {length: boat.length, name, sails: boat.sails, crew: boat.crew + 1}
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: end with `*boat`
+
+lint: these fields are copied from `b`
+  --> fields_copied_from_another_record.fn:14:14
+   |
+14 | copied(b) -> {name: b.name, length: b.length, sails: b.sails, crew: b.crew}
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `b`
+
+lint: these fields are copied from `fleet`
+  --> fields_copied_from_another_record.fn:17:18
+   |
+17 | moored(fleet) -> {
+   |                  ^
+   |
+   = help: end with `*fleet`
+
+lint: these fields are copied from `fleet.flag`
+  --> fields_copied_from_another_record.fn:18:9
+   |
+18 |   flag: {
+   |         ^
+   |
+   = help: end with `*fleet.flag`
+
+lint: these fields are copied from `b`
+  --> fields_copied_from_another_record.fn:29:13
+   |
+29 | noted(b) -> {
+   |             ^
+   |
+   = help: end with `*b`
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix 5

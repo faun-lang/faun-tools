@@ -5,6 +5,7 @@ mod callbacks;
 mod library;
 mod names;
 mod needless;
+mod records;
 mod results;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
@@ -32,6 +33,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),
     ("passed_error", results::passed_error),
+    ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
     ("needless_splice", needless::needless_splice),
     ("needless_parentheses", needless::needless_parentheses),

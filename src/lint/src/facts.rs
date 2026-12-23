@@ -59,6 +59,9 @@ pub(crate) struct Facts<'a> {
     clauses: Vec<Name>,
 }
 
+/// How long the formatter lets a line be.
+pub(crate) const COLUMNS: usize = 88;
+
 /// How tightly an expression's parts are bound, loosest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Level {
@@ -251,6 +254,38 @@ impl<'a> Facts<'a> {
             }
             _ => false,
         }
+    }
+
+    /// What the line of `at` has before it.
+    pub(crate) fn before(&self, at: Span) -> &'a str {
+        let start = Span::new(0, 0).start;
+        let before = Span {
+            start,
+            end: at.start,
+        }
+        .text(self.source);
+        before.rsplit_once('\n').map_or(before, |(_, line)| line)
+    }
+
+    /// `parts` in brackets in the place of `expr`, on one line if they fit.
+    pub(crate) fn laid_out(
+        &self,
+        expr: ExprId,
+        open: &str,
+        parts: &[String],
+        close: &str,
+    ) -> String {
+        let before = self.before(self.span(expr));
+        let line = format!("{open}{}{close}", parts.join(", "));
+        if !line.contains('\n') && before.chars().count() + line.chars().count() <= COLUMNS {
+            return line;
+        }
+        let indent = &before[..before.len() - before.trim_start().len()];
+        let separator = format!(",\n{indent}  ");
+        format!(
+            "{open}\n{indent}  {}\n{indent}{close}",
+            parts.join(&separator)
+        )
     }
 
     /// A finding that `text` can be written in the place of `expr`.

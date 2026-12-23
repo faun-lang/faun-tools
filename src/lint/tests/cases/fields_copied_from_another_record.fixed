@@ -1,0 +1,46 @@
+export {Berth.*, Ship.*, berth, copied, longer, moored, noted, renamed, shorter, turned}
+
+Boat = {length: Nat, name: Str, sails: Nat, crew: Nat}
+
+Ship : [Ship({name: Str, crew: Nat, cargo: Nat, port: Str})].(
+  sailed : (Ship, Str) -> Ship
+  sailed(ship, port) -> Ship({port, *ship})
+)
+
+renamed : (Boat, Str) -> Boat
+renamed(boat, name) -> {name, crew: boat.crew + 1, *boat}
+
+copied : Boat -> Boat
+copied(b) -> b
+
+moored : {flag: Boat, harbour: Str, size: Nat} -> {flag: Boat, harbour: Str, size: Nat}
+moored(fleet) -> {
+  flag: {
+    name: "The Unsinkable ${fleet.flag.name} of ${fleet.harbour} and the other harbours",
+    *fleet.flag
+  },
+  *fleet
+}
+
+noted : Boat -> Boat
+noted(b) -> {
+  # It was measured.
+  length: b.length,
+  name: b.name,
+  sails: b.sails,
+  crew: 0
+}
+
+# These are of another type, or keep too little.
+Berth : [Berth({name: Str, crew: Nat, port: Str})]
+
+berth : Ship -> Berth
+berth(ship) -> Berth({name: ship.name, crew: ship.crew, port: ship.port})
+
+shorter : Boat -> {length: Nat, name: Str}
+shorter(boat) -> {length: boat.length, name: boat.name}
+
+longer(boat) -> {length: boat.length + 1, name: boat.name, sails: boat.sails}
+
+turned : Boat -> Boat
+turned(b) -> {length: b.crew, name: b.name, sails: b.crew, crew: b.sails}
