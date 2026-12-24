@@ -50,7 +50,7 @@ pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
     let ExprKind::String(parts) = facts.kind(expr) else {
         return None;
     };
-    if let [StringPart::Splice(only)] = tree[parts]
+    if let [StringPart::Interpolation(only)] = tree[parts]
         && is_text(facts, spliced(facts, only)?.ty)
     {
         let message = "this string only splices a `Str`".to_owned();
@@ -58,14 +58,14 @@ pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
         return Some(facts.replaced(expr, message, text, facts.level(only)));
     }
     tree[parts].iter().find_map(|part| match *part {
-        StringPart::Splice(value) => needless_inspect(facts, value),
+        StringPart::Interpolation(value) => needless_inspect(facts, value),
         StringPart::Text(_) => None,
     })
 }
 
 fn spliced<'a>(facts: &Facts<'a>, value: ExprId) -> Option<&'a Expr> {
     match &facts.typed(value)?.kind {
-        TypedKind::Spliced { value, .. } => Some(value),
+        TypedKind::Interpolated { value, .. } => Some(value),
         _ => None,
     }
 }
