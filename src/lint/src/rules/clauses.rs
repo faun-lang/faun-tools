@@ -2,6 +2,7 @@
 
 use faun_frontend::ast::{
     Arm, Clause, ExprId, ExprKind, Item, MethodItem, Pattern, PatternId, Results, Run, Span,
+    Statement,
 };
 use faun_frontend::check::Ty;
 use faun_frontend::typed::ExprKind as TypedKind;
@@ -380,6 +381,23 @@ pub(super) fn names<'a>(facts: &Facts<'a>, pattern: PatternId) -> Vec<&'a str> {
         found.extend(names(facts, part));
     }
     found
+}
+
+/// Collects the names that the tests and the lines in `expr` bind.
+pub(super) fn names_within<'a>(facts: &Facts<'a>, expr: ExprId, found: &mut Vec<&'a str>) {
+    let tree = facts.tree();
+    match tree[expr].kind {
+        ExprKind::Is(_, pattern) => found.extend(names(facts, pattern)),
+        ExprKind::Block(lines) => {
+            for line in &tree[lines] {
+                if let Statement::Binding { pattern, .. } = *line {
+                    found.extend(names(facts, pattern));
+                }
+            }
+        }
+        _ => {}
+    }
+    tree.for_each_child(expr, |child| names_within(facts, child, found));
 }
 
 /// How often `word` is written in `text`, by itself.

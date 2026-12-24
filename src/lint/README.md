@@ -25,6 +25,7 @@ the formatter's.
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
 | `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
+| `negated_return`       | `if !test return x`                                   | `test else return x`              | what holds from there on stands first  |
 | `named_effect`         | `r = read!(f)`, then a line `r is …`                  | `read!(f) is …`                   | the name says no more than the call    |
 | `unread_success`       | `Ok(0)`, where each caller writes `_ = check(x)?`     | `Ok({})`                          | the value looks as if it mattered      |
 | `same_definition`      | a function that another module also defines           | one of them, imported             | a change to one misses the other       |

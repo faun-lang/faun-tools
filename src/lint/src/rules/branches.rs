@@ -1,6 +1,7 @@
-use faun_frontend::ast::{ExprId, ExprKind, Span, Statement};
+use faun_frontend::ast::{ExprId, ExprKind, Span, Statement, UnaryOp};
 
 use super::Finding;
+use super::clauses::names_within;
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -99,6 +100,60 @@ pub(super) fn early_return(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         message: "this `if` returns an `Error` or runs a block".to_owned(),
         help: "return the `Error` early, on a line of its own".to_owned(),
         fix: Some(vec![Edit { span, text }]),
+    })
+}
+
+/// `if !test return value` is `test else return value`.
+pub(super) fn negated_return(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let ExprKind::Unary(UnaryOp::Not, negated) = facts.kind(expr) else {
+        return None;
+    };
+    let (line, returned) = returned_if(facts, expr)?;
+    let test = facts.tree().bare(negated);
+    // What a test binds would be in scope for the lines after it, and a
+    // comparison has an opposite.
+    let mut bound = Vec::new();
+    names_within(facts, test, &mut bound);
+    let is_other = !bound.is_empty()
+        || matches!(facts.kind(test), ExprKind::Binary { op, .. } if Level::of(op) != Level::Connective)
+        || facts.text(test).contains('\n')
+        || facts.text(test).starts_with(['-', '=']);
+    if is_other {
+        return None;
+    }
+    let (test, returned) = (facts.text(test), facts.text(returned));
+    let returned = if returned.contains('\n') {
+        "return …"
+    } else {
+        returned
+    };
+    let whole = Span {
+        start: line.start,
+        end: facts.span(expr).end,
+    };
+    Some(Finding {
+        span: facts.span(expr),
+        message: "this early return negates its test".to_owned(),
+        help: format!("write `{test} else {returned}`"),
+        fix: Some(vec![Edit {
+            span: whole,
+            text: format!("{test} else"),
+        }]),
+    })
+}
+
+/// Where the line `if condition return value` is, and what it returns.
+fn returned_if(facts: &Facts<'_>, test: ExprId) -> Option<(Span, ExprId)> {
+    let ExprKind::Block(lines) = facts.kind(facts.parent(test)?) else {
+        return None;
+    };
+    facts.tree()[lines].iter().find_map(|line| match *line {
+        Statement::If {
+            span,
+            condition,
+            early_return,
+        } if condition == test => Some((span, early_return)),
+        _ => None,
     })
 }
 

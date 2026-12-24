@@ -1,0 +1,53 @@
+export {crossed, empty, found, grown!, joined, seen, shown}
+
+crossed : (Bool, Nat) -> Nat
+crossed(crossing, at) -> (
+  next = at + 1
+  crossing else return at
+  next * 2
+)
+
+joined : (List(Nat), Bool) -> Result(Nat, _)
+joined(parts, seen) -> (
+  seen | parts.is_empty() else return Error(Unseen)
+  parts.contains(3) else return (
+    total = parts.sum()
+    Ok(total)
+  )
+  Ok(0)
+)
+
+shown : U8 -> Str
+shown(byte) -> (
+  byte is ('a' | 'b') else return "other"
+  "${byte}"
+)
+
+grown! : ({} => Bool) => Nat
+grown!(grow!) -> (
+  grow!({}) else return 1
+  2
+)
+
+# `!` is a part of the test, the test binds a name, or it is a value.
+empty : (List(Nat), Bool) -> Nat
+empty(xs, seen) -> (
+  if !seen & xs.is_empty() return 1
+  if seen return 2
+  xs.size()
+)
+
+found : (Result(Nat, Str), Nat) -> Nat
+found(result, n) -> (
+  if !(result is Ok(n) & n > 3) return 0
+  n
+)
+
+seen : (Bool, Bool) -> Bool
+seen(a, b) -> (
+  c = !a
+  if b then !c else c
+)
+
+expect crossed(True, 1) == 4 & crossed(False, 1) == 1
+expect shown('c') == "other" & found(Ok(9), 4) == 4 & found(Ok(1), 4) == 0
