@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::rc::Rc;
 
 use faun_frontend::check::{Surveyed, Ty, View};
 use faun_frontend::survey::DeclaredKind;
@@ -12,8 +13,9 @@ use faun_syntax::ast::{DataRepresentation, Item, Type};
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
+use crate::brackets::is_in_name;
 use crate::describe;
-use crate::sharing::{self, Named};
+use crate::sharing::Target;
 use crate::workspace::{Opened, Workspace};
 
 pub(crate) fn hover(opened: &Opened<'_>, offset: usize) -> Option<Value> {
@@ -63,17 +65,44 @@ fn unnamed(analysis: &Analysis, module: ModuleId, offset: usize) -> Option<(Span
     is_line.then(|| (typed.span, written(analysis, typed.ty), String::new()))
 }
 
+/// Where the name, field or tag at `offset` is declared.
+pub(crate) fn definition(workspace: &mut Workspace, path: &Path, offset: usize) -> Option<Value> {
+    let opened = workspace.opened(path)?;
+    if let Some(found) = name_definition(opened.analysis, opened.module, offset) {
+        return opened.location(found);
+    }
+    label_definition(workspace, path, offset)
+}
+
 /// Where the name at `offset` is declared.
-pub(crate) fn definition(
-    analysis: &Analysis,
-    module: ModuleId,
-    offset: usize,
-) -> Option<Within<Span>> {
+fn name_definition(analysis: &Analysis, module: ModuleId, offset: usize) -> Option<Within<Span>> {
     let Use { span, meaning } = analysis.use_at(module, offset)?;
     match meaning {
         Meaning::Field(name) => field(analysis, analysis.receiver(module, span)?, name),
         _ => first_written(analysis, module, meaning),
     }
+}
+
+/// Where a type's declaration lists the field or tag at `offset`.
+fn label_definition(workspace: &mut Workspace, path: &Path, offset: usize) -> Option<Value> {
+    let opened = workspace.opened(path)?;
+    let (analysis, module) = (Rc::clone(opened.analysis), opened.module);
+    if let Some(found) = analysis.use_at(module, offset) {
+        if !matches!(found.meaning, Meaning::Field(_)) {
+            return None;
+        }
+    } else {
+        let text = analysis.survey.source(module).text();
+        let (before, after) = text.split_at_checked(offset)?;
+        if !before.ends_with(is_in_name) && !after.starts_with(is_in_name) {
+            return None;
+        }
+    }
+    let labels = workspace.labels(path)?;
+    let (label, _) = labels.at(module, offset)?;
+    let Within { module, at } = labels.listed(label)?;
+    let mut shown = workspace.label_locations(&labels, module, [at]);
+    shown.pop()
 }
 
 /// Where the declared type `owner` lists its field `name`. The type of a plain
@@ -170,11 +199,25 @@ pub(crate) fn references(
     offset: usize,
     with_declarations: bool,
 ) -> Option<Value> {
-    let named = Named::at(&workspace.opened(path)?, offset)?;
-    let packages = sharing::packages(workspace, path, &named);
+    let Target { names, label } = Target::at(workspace, path, offset)?;
     // Packages share modules, and each says the same of those.
     let mut found = BTreeMap::new();
-    for named in packages.into_iter().filter_map(|package| package.named) {
+    if let Some(label) = label {
+        for labels in label.labels() {
+            for module in labels.survey.modules() {
+                let places = label.places.iter().filter(|(path, _)| *path == module.path);
+                let places = places.filter(|&place| !found.contains_key(place));
+                let places: Vec<_> = places.cloned().collect();
+                if !places.is_empty() {
+                    let spans = places.iter().map(|&(_, at)| at);
+                    let shown = workspace.label_locations(labels, module.id, spans);
+                    found.extend(places.into_iter().zip(shown.into_iter().map(Some)));
+                }
+            }
+        }
+    }
+    let packages = names.into_iter().flatten();
+    for named in packages.filter_map(|package| package.named) {
         let analysis = &named.analysis;
         for within in named.places(with_declarations) {
             let path = &analysis.survey.module(within.module).path;

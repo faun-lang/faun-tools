@@ -54,8 +54,9 @@ One thread reads messages and another handles them in order. The second stores t
 - **A line that does not parse is blanked** for the survey, and so is an import that finds nothing. Spaces replace it, so every offset stays right.
 - **Completion writes a placeholder at the cursor,** closes what is open, and surveys that. What the survey says of it is what can be written.
 - **References and rename look in every package** that could use the name: those in the editor's folders, or with an open file, whose headers lead to it by local paths. They are looked for at each request, and only for a name that its module exports, or a method. Hidden folders, `target` and `node_modules` are skipped.
-- **A type and its constructor of the same name are one name** to references and rename: `Email : Str` declares both, and an import of `Email` can take both. So where a type has several constructors, the one with its name is renamed with it, and the others are not.
-- **Rename checks its result.** It compiles and surveys each of those packages as renamed, and rejects the name unless each place still means what it did and nothing else does. A package that depends on the name's and has an error is renamed only if the survey knows what each use of the name there means. Otherwise the whole rename is rejected, and says where the error is.
+- **A type and its constructor of the same name are one name** to references and rename: `Email : Str` declares both, and an import of `Email` can take both. So where a type has several constructors, the one with its name is renamed with it, and the others are not. An alias and the tag of its name are one too, where `Bad = [Bad(Nat)]` lists it.
+- **A field or a tag is known by where it is written,** since no declaration names it. A second survey, computed only when one is asked about, says which places inference makes one: those in every type, value and pattern of the same record or union, across functions and packages. Two unrelated records that both have `x` stay apart.
+- **Rename checks its result.** It compiles and surveys each of those packages as renamed, and rejects the name unless each place still means what it did and nothing else does. A package that depends on the name's and has an error is renamed only if the survey knows what each use of the name there means. Otherwise the whole rename is rejected, and says where the error is. A field or tag must be written in the same places afterwards.
 - **A panic** in the compiler fails one request. The last analysis stays in use, its offsets moved past the edits since.
 
 A file's package is found from its folder and those above it: the root module is the one whose imports reach the file, preferring one with a `package` header, then one with `main!`.
@@ -63,7 +64,9 @@ A file's package is found from its folder and those above it: the root module is
 ## Limits
 
 - A check stops at the first stage with an error, so a syntax error hides type errors elsewhere until it is fixed, and any type error hides the lints.
-- A record's fields cannot be renamed. One is followed to its definition only from `value.field`, where `value` has a declared type that lists the field, as `Point : {x : Nat}` does.
+- A field or tag that the standard library or a URL dependency writes too cannot be renamed, such as `stdout` of the host.
+- Renaming a field or tag changes what `inspect` writes for its values, which has the name and orders fields by it. An expectation of that text fails.
+- A field or tag is followed to its definition where one declared type lists it. A plain record's type can be written in many signatures, and none of them is its definition.
 - References and rename miss a package that is neither in the editor's folders nor open, though it depends on the name's.
 - A name of a URL dependency cannot be renamed, nor one of the standard library, except from the folder that `FAUN_LIBRARY` names. References and rename from there leave out the programs that use the library.
 - A module reached by no root module is checked as a package of its own.

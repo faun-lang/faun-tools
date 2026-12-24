@@ -273,6 +273,15 @@ impl<W: Write> Server<W> {
                 let renamed = rename::rename(workspace, path, cursor?, new);
                 return Some(renamed.map_err(rejected));
             }
+            "textDocument/prepareRename" => {
+                let found = rename::prepare(workspace, path, cursor?);
+                return Some(found.map_err(rejected));
+            }
+            "textDocument/definition" | "textDocument/declaration" => {
+                let opened = workspace.opened(path)?;
+                let offset = opened.offset(&parameters["position"])?;
+                navigation::definition(workspace, path, offset)
+            }
             "textDocument/references" => {
                 let declared = parameters["context"]["includeDeclaration"] != false;
                 let offset = workspace.opened(path)?.offset(&parameters["position"])?;
@@ -300,11 +309,6 @@ impl<W: Write> Server<W> {
             "textDocument/inlayHint" => {
                 let wanted = opened.document.text.span(&parameters["range"]);
                 wanted.map(|wanted| hints::hints(&opened, wanted))
-            }
-            "textDocument/prepareRename" => {
-                let offset = opened.offset(&parameters["position"]);
-                let found = rename::prepare(&opened, offset).map_err(rejected)?;
-                opened.range(found)
             }
             _ => {
                 let offset = opened.offset(&parameters["position"]);
@@ -373,10 +377,6 @@ fn reply_at(opened: &Opened<'_>, method: &str, offset: usize) -> Result<Option<V
     } = *opened;
     Ok(match method {
         "textDocument/hover" => navigation::hover(opened, offset),
-        "textDocument/definition" | "textDocument/declaration" => {
-            let found = navigation::definition(analysis, module, offset);
-            found.and_then(|at| opened.location(at))
-        }
         "textDocument/typeDefinition" => {
             let found = navigation::type_definition(analysis, module, offset);
             found.and_then(|at| opened.location(at))

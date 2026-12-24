@@ -40,7 +40,7 @@ fn workspace() -> Client {
 }
 
 /// The file and line of each reference.
-fn references(client: &mut Client, name: &str, place: Place<'_>) -> Vec<String> {
+pub(crate) fn references(client: &mut Client, name: &str, place: Place<'_>) -> Vec<String> {
     let found = client.at("references", name, place);
     let folder = client.uri("");
     let found = found.as_array().unwrap().iter().map(|found| {
@@ -53,7 +53,7 @@ fn references(client: &mut Client, name: &str, place: Place<'_>) -> Vec<String> 
 
 /// The files that a rename edits, with the texts it leaves, or why there are
 /// none.
-fn rename(
+pub(crate) fn rename(
     client: &mut Client,
     name: &str,
     place: Place<'_>,

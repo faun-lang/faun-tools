@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use faun_frontend::diagnostic::Location;
 use faun_frontend::packages::{OpenFiles, Packages, resolve_open};
-use faun_frontend::survey::{Survey, survey};
+use faun_frontend::survey::{survey, survey_labels};
 use faun_frontend::{
     Diagnostic, ModuleId, Platform, built_in_shown, check_package_using, standard_path,
 };
@@ -19,6 +19,7 @@ use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
+use crate::labels::Labels;
 use crate::packages::{Search, Sharing, modules_under};
 use crate::repair::{blank_at, repaired};
 use crate::text::{Difference, Encoding, Text, bounds};
@@ -61,6 +62,8 @@ impl Document {
 struct Known {
     tried: u64,
     analysis: Rc<Analysis>,
+    /// Surveyed only once one is asked for.
+    labels: OnceCell<Rc<Labels>>,
 }
 
 pub(crate) struct Checked {
@@ -291,6 +294,23 @@ impl Workspace {
         Some(json!({ "uri": uri, "range": self.range(analysis, within)? }))
     }
 
+    /// Where `places` of `module` are, in the text that the label survey read.
+    pub(crate) fn label_locations(
+        &self,
+        labels: &Labels,
+        module: ModuleId,
+        places: impl IntoIterator<Item = Span>,
+    ) -> Vec<Value> {
+        let path = &labels.survey.module(module).path;
+        let text = labels.survey.source(module).text();
+        let uri = paths::uri_of(&self.file_of(path, text));
+        let text = Text::new(text.to_owned(), self.encoding);
+        let places = places.into_iter();
+        places
+            .map(|at| json!({ "uri": uri, "range": text.range(at) }))
+            .collect()
+    }
+
     /// Whether a survey is of the texts the editor has.
     pub(crate) fn is_current(&self, analysis: &Analysis) -> bool {
         let mut documents = self.documents.iter();
@@ -345,9 +365,12 @@ impl Workspace {
         let analysis = self.survey_open(root);
         let tried = self.edits;
         if let Some(analysis) = analysis {
-            let analysis = Rc::new(analysis);
-            self.known
-                .insert(root.to_owned(), Known { tried, analysis });
+            let known = Known {
+                tried,
+                analysis: Rc::new(analysis),
+                labels: OnceCell::new(),
+            };
+            self.known.insert(root.to_owned(), known);
         } else if let Some(known) = self.known.get_mut(root) {
             known.tried = tried;
         }
@@ -356,8 +379,41 @@ impl Workspace {
     /// Surveys the package at `root` as the editor has it.
     pub(crate) fn survey_open(&mut self, root: &Path) -> Option<Analysis> {
         let open = self.read_with(Document::repaired);
-        let survey = self.survey(root, open)?;
+        let (survey, _) = self.survey(root, open, survey)?;
         Some(Analysis::new(survey, &self.texts(), self.encoding))
+    }
+
+    /// The labels of the package that the open file at `path` is in.
+    pub(crate) fn labels(&mut self, path: &Path) -> Option<Rc<Labels>> {
+        let root = self.root_of(path);
+        self.refresh(&root);
+        if let Some(labels) = self.known.get(&root)?.labels.get() {
+            return Some(Rc::clone(labels));
+        }
+        let labels = Rc::new(self.survey_labels(&root)?);
+        Some(Rc::clone(self.known[&root].labels.get_or_init(|| labels)))
+    }
+
+    /// Finds the labels of the package at `root` as the editor has it.
+    pub(crate) fn survey_labels(&mut self, root: &Path) -> Option<Labels> {
+        let open = self.read_with(Document::repaired);
+        let mut labels = self.analyze_labels(root, open)?;
+        labels.is_certain &= labels.survey.modules().iter().all(|module| {
+            let open = self.documents.get(&module.path);
+            open.is_none_or(|open| open.repaired() == open.text.as_str())
+        });
+        Some(labels)
+    }
+
+    /// Finds the labels of the package at `root` with `open` in place of the
+    /// files the editor has.
+    pub(crate) fn analyze_labels(&mut self, root: &Path, open: OpenFiles) -> Option<Labels> {
+        let before = open.clone();
+        let (survey, after) = self.survey(root, open, survey_labels)?;
+        Some(Labels {
+            is_certain: survey.is_certain && before == after,
+            survey,
+        })
     }
 
     fn texts(&self) -> HashMap<PathBuf, Rc<Text>> {
@@ -384,11 +440,18 @@ impl Workspace {
     /// Surveys the package at `root` with `open` in place of the files the
     /// editor has.
     pub(crate) fn analyze(&mut self, root: &Path, open: OpenFiles) -> Option<Analysis> {
-        let survey = self.survey(root, open)?;
+        let (survey, _) = self.survey(root, open, survey)?;
         Some(Analysis::new(survey, &HashMap::default(), self.encoding))
     }
 
-    fn survey(&mut self, root: &Path, mut open: OpenFiles) -> Option<Survey> {
+    /// Surveys with `survey`, and returns the texts it read, some of them
+    /// blanked where they keep the package from loading.
+    fn survey<T>(
+        &mut self,
+        root: &Path,
+        mut open: OpenFiles,
+        survey: impl Fn(&Path, &Platform, Packages) -> Result<T, Diagnostic>,
+    ) -> Option<(T, OpenFiles)> {
         for _ in 0..LOAD_ROUNDS {
             let attempt = caught(|| {
                 let packages = if root.starts_with(BUILT_IN) {
@@ -399,7 +462,7 @@ impl Workspace {
                 survey(root, &self.options.platform, packages)
             })?;
             let error = match attempt {
-                Ok(survey) => return Some(survey),
+                Ok(survey) => return Some((survey, open)),
                 Err(error) => error,
             };
             if !blank_error(&mut open, error.location()?) {

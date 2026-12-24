@@ -14,6 +14,7 @@ use faun_frontend::uses::Meaning;
 use faun_syntax::Span;
 
 use crate::analysis::{Analysis, Within};
+use crate::labels::{SharedLabel, tags_of_aliases};
 use crate::packages::Sharing;
 use crate::text::Text;
 use crate::workspace::{Opened, Workspace};
@@ -26,6 +27,46 @@ pub(crate) struct Package {
     pub(crate) modules: BTreeSet<PathBuf>,
     /// None where there are none of those, or the package cannot be surveyed.
     pub(crate) named: Option<Named>,
+}
+
+/// What is at a place in a file, in each package that can use it.
+pub(crate) struct Target {
+    /// The packages of each name that it is.
+    pub(crate) names: Vec<Vec<Package>>,
+    pub(crate) label: Option<SharedLabel>,
+}
+
+impl Target {
+    pub(crate) fn at(workspace: &mut Workspace, path: &Path, offset: usize) -> Option<Self> {
+        let opened = workspace.opened(path)?;
+        let (analysis, module) = (Rc::clone(opened.analysis), opened.module);
+        let meant = Named::at(&opened, offset);
+        // A field is a label.
+        let meant = meant.filter(|named| !matches!(named.meanings[..], [Meaning::Field(_)]));
+        let tag = if let Some(named) = &meant {
+            named.tag()
+        } else {
+            let labels = workspace.labels(path)?;
+            let (_, at) = labels.at(module, offset)?;
+            Some((analysis.survey.module(module).path.clone(), at))
+        };
+        let root = workspace.root_of(path);
+        let label = tag.map(|tag| SharedLabel::find(workspace, root, tag));
+        let mut aliases: BTreeSet<_> = label.iter().flat_map(SharedLabel::aliases).collect();
+        let mut names = Vec::new();
+        if let Some(meant) = meant {
+            if let Some(declared) = meant.declaration() {
+                aliases.remove(&(declared.path, declared.at));
+            }
+            names.push(packages(workspace, path, &meant));
+        }
+        for (path, at) in aliases {
+            if let Some(alias) = Named::alias(workspace, &path, at) {
+                names.push(packages(workspace, &path, &alias));
+            }
+        }
+        Some(Self { names, label })
+    }
 }
 
 /// A name in one survey.
@@ -60,6 +101,28 @@ impl Named {
             home: declarations.first().map_or(module, |found| found.module),
             meanings: analysis.one_name(meaning),
         })
+    }
+
+    /// The alias whose name is at `at` in the file at `path`.
+    fn alias(workspace: &mut Workspace, path: &Path, at: Span) -> Option<Self> {
+        let root = workspace.root_of(path);
+        let declared = Declaration {
+            path: path.to_owned(),
+            at,
+            is_public: true,
+            is_member: false,
+        };
+        Self::in_package(workspace, &root, &declared)
+    }
+
+    /// Where an alias lists a tag with its own name, which shares it.
+    fn tag(&self) -> Option<(PathBuf, Span)> {
+        let declared = self.declaration()?.at;
+        let survey = &self.analysis.survey;
+        let home = survey.module(self.home);
+        let tags = tags_of_aliases(home, survey.source(self.home).text());
+        let (tag, _) = *tags.iter().find(|(_, alias)| *alias == declared)?;
+        Some((home.path.clone(), tag))
     }
 
     fn declarations(&self) -> Vec<Within<Declared>> {
