@@ -7,7 +7,7 @@ use faun_frontend::ast::{
 use faun_frontend::check::Ty;
 use faun_frontend::typed::ExprKind as TypedKind;
 
-use super::{Finding, guards, walks};
+use super::{Finding, equality, guards, walks};
 use crate::Edit;
 use crate::facts::Facts;
 
@@ -45,6 +45,8 @@ pub(super) fn all(facts: &Facts<'_>) -> Vec<(&'static str, Finding)> {
             .filter_map(|case| guards::literal_guard(facts, case));
         found.extend(guarded.map(|finding| ("literal_guard", finding)));
         found.extend(walks::written_walk(facts, &group).map(|finding| ("written_walk", finding)));
+        let equals = equality::written_equals(facts, &group);
+        found.extend(equals.map(|finding| ("written_equals", finding)));
     }
     found
 }

@@ -1,0 +1,34 @@
+lint: these clauses compare each field, as a derived `equals` does
+ --> an_equals_that_is_derived.fn:5:3
+  |
+5 |   equals(Leaf, Leaf) -> True
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: keep only the signature
+
+lint: these clauses compare each field, as a derived `equals` does
+  --> an_equals_that_is_derived.fn:19:3
+   |
+19 |   equals(Amount(a), Amount(b)) -> a == b
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: keep only the signature
+
+lint: these clauses compare each field, as a derived `equals` does
+  --> an_equals_that_is_derived.fn:25:3
+   |
+25 |   equals(Crate(a, b), Crate(c, d)) -> (a == c) & (b == d)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: keep only the signature
+
+lint: these 2 clauses differ in one pattern and return the same
+  --> an_equals_that_is_derived.fn:42:3
+   |
+42 |   equals(Red, Red | Crimson) -> True
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `Red | Crimson`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

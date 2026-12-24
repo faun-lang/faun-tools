@@ -1,0 +1,53 @@
+export {Amount, Barred, Crate, Fast, Loose, Mixed, Node, Swapped}
+
+Node(a) : [Leaf, One(a), Two(a, List(Node(a)))].(
+  equals : (Node(a), Node(a)) -> Bool where a.equals : (a, a) -> Bool
+
+  size : Node(a) -> Nat
+  size(Leaf) -> 0
+  size(One(_)) -> 1
+  size(Two(_, nodes)) -> 1 + nodes.size()
+)
+
+# A float is compared as its own `equals` does.
+Amount : F64.(
+  equals : (Amount, Amount) -> Bool
+  expect Amount(F64.nan) == Amount(F64.nan) & Amount(0.0) != Amount(-0.0)
+)
+
+Crate : [Crate(Nat, Str)].(
+  equals : (Crate, Crate) -> Bool
+)
+
+# A field is left out, two are exchanged, one constructor equals another, a
+# case is missing, a test is not `==`, or a guard decides.
+Loose : [Loose(Nat, Str)].(
+  equals : (Loose, Loose) -> Bool
+  equals(Loose(a, _), Loose(c, _)) -> a == c
+)
+
+Swapped : [Swapped(Nat, Nat)].(
+  equals : (Swapped, Swapped) -> Bool
+  equals(Swapped(a, b), Swapped(c, d)) -> a == d & b == c
+)
+
+Mixed : [Red, Crimson, Blue].(
+  equals : (Mixed, Mixed) -> Bool
+  equals(Red | Crimson, Red | Crimson) -> True
+  equals(Blue, Blue) -> True
+  equals(_, _) -> False
+)
+
+Barred : [Open, Shut].(
+  equals : (Barred, Barred) -> Bool
+  equals(Open, Open) -> True
+  equals(_, _) -> False
+)
+
+Fast : F64.(
+  equals : (Fast, Fast) -> Bool
+  equals(Fast(a), Fast(b)) -> a.numeric_equals(b)
+)
+
+expect Two(1, [Leaf]) == Two(1, [Leaf]) & Two(1, []) != Two(2, []) & Leaf != One(1)
+expect Crate(1, "a") == Crate(1, "a") & Crate(1, "a") != Crate(1, "b")

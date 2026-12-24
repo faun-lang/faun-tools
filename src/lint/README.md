@@ -22,6 +22,7 @@ the formatter's.
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `written_walk`         | `f([], s) -> s`, `f([x, *xs], s) -> f(xs, s + x)`     | `xs.fold(s, Nat.add)`             | the name says what the clauses do      |
+| `written_equals`       | an `equals` that compares each field                  | its signature alone               | a new field cannot be left out         |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
