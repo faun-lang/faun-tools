@@ -48,6 +48,14 @@ pub(super) fn needless_lambda(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
     })
 }
 
+/// `body`, which reads `parameter`, as a function or a section to pass.
+pub(super) fn passable<'a>(facts: &Facts<'a>, body: ExprId, parameter: &str) -> Option<&'a str> {
+    if let Some(function) = passed_on(facts, body, &[parameter]) {
+        return Some(function.text(facts.source));
+    }
+    section(facts, body, parameter)
+}
+
 /// The names of parameters that are nothing but names.
 fn names<'a>(facts: &Facts<'a>, parameters: &[PatternId]) -> Option<Vec<&'a str>> {
     let name = |&parameter| match facts.tree()[parameter] {

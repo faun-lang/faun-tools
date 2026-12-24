@@ -78,5 +78,77 @@ lint: this `concat` has a method of its own
    |
    = help: write `append(1)`
 
-error: the package has 10 lints
+lint: this `fold` adds up what a `map` gives
+  --> calls_that_one_method_replaces.fn:33:24
+   |
+33 | weight(lines) -> lines.fold(0, |sum, line| sum + line.size()) + lines.fold(0, |sum, line| sum + priced(line))
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map(.size()).sum()`
+
+lint: this `fold` adds up what a `map` gives
+  --> calls_that_one_method_replaces.fn:33:71
+   |
+33 | weight(lines) -> lines.fold(0, |sum, line| sum + line.size()) + lines.fold(0, |sum, line| sum + priced(line))
+   |                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map(priced).sum()`
+
+lint: this `fold` has a method of its own
+  --> calls_that_one_method_replaces.fn:39:25
+   |
+39 | letters(lines) -> lines.fold([], |all, line| all.concat(line.to_utf8()))
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `flat_map(|line| line.to_utf8())`
+
+lint: this `flat_map` has a method of its own
+  --> calls_that_one_method_replaces.fn:42:21
+   |
+42 | pairs(rows) -> rows.flat_map(|row| row)
+   |                     ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `flatten()`
+
+lint: this `from_utf8` then `is_ok` is one method
+  --> calls_that_one_method_replaces.fn:45:24
+   |
+45 | readable(bytes) -> Str.from_utf8(bytes).is_ok()
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `is_utf8`
+
+lint: this `set` changes what a `get` reads
+  --> calls_that_one_method_replaces.fn:48:30
+   |
+48 | bumped(counts, at) -> counts.set(at, counts.get(at).ok_or(0) + 1)
+   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update(at, |n| n + 1)`
+
+lint: this `set` changes what a `get` reads
+  --> calls_that_one_method_replaces.fn:51:31
+   |
+51 | tagged(rows, at, tag) -> rows.set(at, rows.get(at).ok_or([]).append(tag))
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update(at, .append(tag))`
+
+lint: this `set` changes what a `get` reads
+  --> calls_that_one_method_replaces.fn:54:29
+   |
+54 | longest(names, at) -> names.set(at, priced(names.get(at).ok_or("")).inspect())
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update(at, |value| priced(value).inspect())`
+
+lint: this comparison tests how a list begins
+  --> calls_that_one_method_replaces.fn:57:18
+   |
+57 | begins(bytes) -> bytes.keep(2) == ['P', 'K'] & bytes.size() > 4
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `bytes is ['P', 'K', *]`
+
+error: the package has 19 lints
   = help: pass `--fix` to fix all

@@ -67,8 +67,10 @@ pub(crate) const COLUMNS: usize = 88;
 pub(crate) enum Level {
     /// An `if` or a lambda.
     Whole,
-    /// `|`, `&`, `^` or `is`.
+    /// `|`, `&` or `^`.
     Connective,
+    /// `is`.
+    Test,
     Comparison,
     /// A shift or arithmetic.
     Arithmetic,
@@ -194,6 +196,32 @@ impl<'a> Facts<'a> {
             }
         };
         test(expr) || self.tree().try_for_each_child(expr, inside).is_err()
+    }
+
+    /// The first expression in `expr` that passes `test`.
+    pub(crate) fn find(&self, expr: ExprId, test: &dyn Fn(ExprId) -> bool) -> Option<ExprId> {
+        if test(expr) {
+            return Some(expr);
+        }
+        let mut found = None;
+        self.tree().for_each_child(expr, |child| {
+            found = found.or_else(|| self.find(child, test));
+        });
+        found
+    }
+
+    /// What `whole` has before `part` and after it.
+    pub(crate) fn around(&self, part: ExprId, whole: ExprId) -> (&'a str, &'a str) {
+        let (part, whole) = (self.span(part), self.span(whole));
+        let before = Span {
+            start: whole.start,
+            end: part.start,
+        };
+        let after = Span {
+            start: part.end,
+            end: whole.end,
+        };
+        (before.text(self.source), after.text(self.source))
     }
 
     /// Whether `word` is written anywhere in `expr`.
@@ -341,6 +369,16 @@ impl<'a> Facts<'a> {
         matches!(ty.view(), View::Named(named, _) if named == name)
     }
 
+    /// Whether values of `ty` are whole numbers.
+    pub(crate) fn is_integer(&self, ty: Ty) -> bool {
+        let View::Named(name, _) = ty.view() else {
+            return false;
+        };
+        let types = ["Nat", "Int", "U8", "U16", "U32", "U64"];
+        self.standard(name)
+            .is_some_and(|name| types.contains(&name))
+    }
+
     /// The standard library's name for what `expr` calls, such as `List.map`.
     pub(crate) fn called(&self, expr: ExprId) -> Option<&'a str> {
         let symbol = match &self.typed(expr)?.kind {
@@ -378,7 +416,7 @@ impl<'a> Facts<'a> {
     pub(crate) fn level(&self, expr: ExprId) -> Level {
         match self.kind(expr) {
             ExprKind::If { .. } | ExprKind::Lambda(..) => Level::Whole,
-            ExprKind::Is(..) | ExprKind::Match(..) => Level::Connective,
+            ExprKind::Is(..) | ExprKind::Match(..) => Level::Test,
             ExprKind::Binary { op, .. } => Level::of(op),
             ExprKind::Unary(..) => Level::Prefix,
             _ => Level::Postfix,
@@ -402,6 +440,10 @@ impl<'a> Facts<'a> {
             return Level::Whole;
         };
         match self.kind(parent) {
+            ExprKind::Binary {
+                op: BinaryOp::And | BinaryOp::Or,
+                ..
+            } => Level::Test,
             ExprKind::Binary { op, .. } => match Level::of(op) {
                 Level::Connective => Level::Comparison,
                 Level::Comparison => Level::Arithmetic,

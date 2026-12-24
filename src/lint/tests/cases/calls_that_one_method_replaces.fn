@@ -1,4 +1,4 @@
-export {words, small, has_small, least, last, has, total, hidden, grown, unlike, kept, product}
+export {begins, bumped, copied, grown, has, has_small, hidden, kept, last, least, letters, longest, lying, pairs, product, readable, short, small, squares, tagged, total, unlike, weight, words}
 
 words : List(Str) -> List(Str)
 words(lines) -> lines.map(.split(" ")).flatten()
@@ -29,7 +29,46 @@ hidden(r) -> r.map_error(|_| Hidden)
 grown : List(Nat) -> List(Nat)
 grown(ns) -> ns.concat([1])
 
-# Each of these does something else.
+weight : List(Str) -> Nat
+weight(lines) -> lines.fold(0, |sum, line| sum + line.size()) + lines.fold(0, |sum, line| sum + priced(line))
+
+priced : Str -> Nat
+priced(line) -> line.size() * 3
+
+letters : List(Str) -> List(U8)
+letters(lines) -> lines.fold([], |all, line| all.concat(line.to_utf8()))
+
+pairs : List(List(Nat)) -> List(Nat)
+pairs(rows) -> rows.flat_map(|row| row)
+
+readable : List(U8) -> Bool
+readable(bytes) -> Str.from_utf8(bytes).is_ok()
+
+bumped : (List(Nat), Nat) -> List(Nat)
+bumped(counts, at) -> counts.set(at, counts.get(at).ok_or(0) + 1)
+
+tagged : (List(List(Str)), Nat, Str) -> List(List(Str))
+tagged(rows, at, tag) -> rows.set(at, rows.get(at).ok_or([]).append(tag))
+
+longest : (List(Str), Nat) -> List(Str)
+longest(names, at) -> names.set(at, priced(names.get(at).ok_or("")).inspect())
+
+begins : List(U8) -> Bool
+begins(bytes) -> bytes.keep(2) == ['P', 'K'] & bytes.size() > 4
+
+# Each of these does something else, or says as much.
+copied : (List(Nat), Nat, Nat) -> List(Nat)
+copied(ns, from, to) -> ns.set(to, ns.get(from).ok_or(0) + 1)
+
+lying : (List(Nat), Nat) -> List(Nat)
+lying(ns, at) -> ns.set(at, ns.get(at).ok_or(0) + ns.size())
+
+short : List(Nat) -> Bool
+short(ns) -> ns.keep(3) == [1, 2]
+
+squares : List(Nat) -> Nat
+squares(ns) -> ns.fold(0, |sum, n| sum + n * n)
+
 unlike : (List(Nat), Nat) -> Bool
 unlike(ns, wanted) -> ns.any(|n| n > wanted) | ns.any(|n| n == n * n)
 

@@ -34,7 +34,9 @@ An `expect` is not linted, since it may show on purpose what a spelling gives.
 A rule that needs a type asks the checker: `size() == 0` is found on a type of
 the standard library, which has an `is_empty`, and on no other.
 
-`library_method` says nothing where the two differ, however alike they look.
+`library_method` knows the pairs of calls, and the folds, that one method or
+two short ones write. It says nothing where the two differ, however alike they
+look.
 `xs.keep_if(p).first()` and `xs.find(p)` have different errors, and of equal
 values `sort().last()` is the last and `max` the first.
 

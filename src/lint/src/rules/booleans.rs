@@ -89,7 +89,7 @@ fn matched(facts: &Facts<'_>, expr: ExprId, value: ExprId, arms: [&Arm; 2]) -> O
     let test = format!("{} is {written}", facts.at_least(value, Level::Comparison));
     let message = "these arms return whether a pattern matches".to_owned();
     Some(if yes || tests_second {
-        facts.replaced(expr, message, test, Level::Connective)
+        facts.replaced(expr, message, test, Level::Test)
     } else {
         facts.replaced(expr, message, format!("!({test})"), Level::Prefix)
     })
