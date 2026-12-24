@@ -1,5 +1,10 @@
 //! Each feature, through the server's message loop.
 
+use std::path::{Path, PathBuf};
+
+use faun_frontend::Diagnostic;
+use faun_frontend::packages::{Fetch, PackageUrl};
+use faun_lsp::Options;
 use serde_json::{Value, json};
 
 use crate::client::{Client, Place, at, covered, edited, faun, options};
@@ -407,10 +412,61 @@ h!({}) -> {}
     client.replace("lib.fn", text);
     let rejected = client.ask("rename", "lib.fn", at(text, "size", 0), &more);
     let message = rejected.unwrap_err()["message"].clone();
-    assert_eq!(message, "this name is declared in another package");
+    assert_eq!(message, "this name is declared in the standard library");
     client
         .ask("prepareRename", "lib.fn", at(text, "size", 0), &json!({}))
         .unwrap_err();
+}
+
+/// Finds one package, which is no download, wherever a URL says it is.
+struct Bundle(PathBuf);
+
+impl Fetch for Bundle {
+    fn fetch(&mut self, _: &PackageUrl) -> Result<PathBuf, Diagnostic> {
+        Ok(self.0.clone())
+    }
+}
+
+#[test]
+fn a_name_that_is_not_the_users_own_is_not_renamed() {
+    let bundled = |folder: &Path| Options {
+        fetch: Box::new(Bundle(folder.join("bundle"))),
+        ..options(folder)
+    };
+    let mut client = Client::with(bundled, &json!({}));
+    let library = "export {one}\n\none = 1\n";
+    client.write("bundle/main.fn", library);
+    let url = format!("https://example.com/{}.tar.zst", "1".repeat(32));
+    let main =
+        format!("package {{uses: {{lib: \"{url}\"}}}}\n\nimport lib {{one}}\n\ntwo = one.max(2)\n");
+    client.open("main.fn", &main);
+    client.open("bundle/main.fn", library);
+    let mut rejection = |name: &str, place| {
+        let rejected = client.ask("rename", name, place, &json!({ "newName": "unit" }));
+        rejected.unwrap_err()["message"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let expected = "this name is declared in a downloaded package";
+    assert_eq!(rejection("main.fn", at(&main, "one", 1)), expected);
+    assert_eq!(rejection("bundle/main.fn", at(library, "one", 1)), expected);
+
+    let expected = "this name is declared in the standard library";
+    assert_eq!(rejection("main.fn", at(&main, "max", 0)), expected);
+    let found = client.at("definition", "main.fn", at(&main, "max", 0));
+    let name = "standard/nat.fn";
+    assert_eq!(found["uri"], client.uri(name));
+    let standard = std::fs::read_to_string(client.folder.join(name)).unwrap();
+    client.open(name, &standard);
+    let mut rejection = |name: &str, place| {
+        let rejected = client.ask("rename", name, place, &json!({ "newName": "unit" }));
+        rejected.unwrap_err()["message"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(rejection(name, at(&standard, "max :", 0)), expected);
 }
 
 /// What is offered at the `§` in `marked`.

@@ -34,33 +34,38 @@ struct Place {
 /// What is renamed, if it can be: where the name is and its text.
 pub(crate) fn prepare(opened: &Opened<'_>, offset: Option<usize>) -> Result<Within<Span>, String> {
     let Opened {
-        analysis, module, ..
+        analysis,
+        module,
+        workspace,
+        ..
     } = *opened;
-    let found = offset.and_then(|offset| analysis.use_at(module, offset));
-    let found = found.ok_or("there is no name to rename here")?;
-    if !opened.is_current() {
+    if !workspace.is_current(analysis) {
         return Err("the package has errors that keep it from being analyzed".to_owned());
     }
-    let own = &analysis.survey.context.package;
-    let is_own = |name| {
-        analysis
-            .survey
-            .home(name)
-            .is_some_and(|home| own.contains(&home))
-    };
-    match found.meaning {
-        Meaning::Local(_) => {}
+    let found = offset.and_then(|offset| analysis.use_at(module, offset));
+    let found = found.ok_or("there is no name to rename here")?;
+    let home = match found.meaning {
+        Meaning::Local(_) => Some(module),
         Meaning::Value(name) | Meaning::Type(name) | Meaning::Constructor(name) => {
-            if !is_own(name) {
-                return Err("this name is declared in another package".to_owned());
-            }
+            analysis.survey.home(name)
         }
         Meaning::Module(_) => return Err("a module's name is its file's".to_owned()),
         Meaning::Field(_) => return Err("a record's field cannot be renamed".to_owned()),
+    };
+    let home = home.ok_or("this name is not declared in any file")?;
+    let path = &analysis.survey.module(home).path;
+    let is_own = analysis.survey.context.package.contains(&home);
+    if Workspace::is_standard(path) && !(is_own && path.is_file()) {
+        return Err("this name is declared in the standard library".to_owned());
+    }
+    if workspace.is_downloaded(path) {
+        return Err("this name is declared in a downloaded package".to_owned());
+    }
+    if !is_own {
+        return Err("this name is declared in another package".to_owned());
     }
     let source = analysis.survey.source(module).text();
-    let is_written = found.span.text(source).chars().all(is_in_name_or_effect);
-    if !is_written || !own.contains(&module) {
+    if !found.span.text(source).chars().all(is_in_name_or_effect) {
         return Err("there is no name to rename here".to_owned());
     }
     Ok(Within {

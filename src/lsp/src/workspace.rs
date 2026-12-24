@@ -1,6 +1,7 @@
 //! The files an editor has open, and what is known of their packages.
 
 use std::cell::OnceCell;
+use std::collections::BTreeSet;
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -73,6 +74,8 @@ pub(crate) struct Workspace {
     pub(crate) documents: HashMap<PathBuf, Document>,
     roots: HashMap<PathBuf, PathBuf>,
     known: HashMap<PathBuf, Known>,
+    /// The folders of the packages that a URL names.
+    downloaded: BTreeSet<PathBuf>,
     /// Counts what could change an analysis.
     edits: u64,
 }
@@ -80,7 +83,7 @@ pub(crate) struct Workspace {
 /// An open file, in the last survey of its package.
 #[derive(Clone, Copy)]
 pub(crate) struct Opened<'a> {
-    workspace: &'a Workspace,
+    pub(crate) workspace: &'a Workspace,
     pub(crate) document: &'a Document,
     pub(crate) analysis: &'a Rc<Analysis>,
     pub(crate) module: ModuleId,
@@ -95,6 +98,7 @@ impl Workspace {
             documents: HashMap::default(),
             roots: HashMap::default(),
             known: HashMap::default(),
+            downloaded: BTreeSet::new(),
             edits: 0,
         }
     }
@@ -174,6 +178,17 @@ impl Workspace {
         open.or_else(|| fs::read_to_string(path).ok())
     }
 
+    /// Whether a compile reads the module at `path` as the standard library's.
+    pub(crate) fn is_standard(path: &Path) -> bool {
+        path.starts_with(paths::canonical(&standard_path().with_file_name("")))
+    }
+
+    pub(crate) fn is_downloaded(&self, path: &Path) -> bool {
+        self.downloaded
+            .iter()
+            .any(|folder| path.starts_with(folder))
+    }
+
     /// The path a compile gives the file at `path`.
     fn module_path(&self, path: &Path) -> PathBuf {
         path.strip_prefix(&self.options.standard)
@@ -243,6 +258,15 @@ impl Workspace {
     pub(crate) fn location(&self, analysis: &Analysis, within: Within<Span>) -> Option<Value> {
         let uri = self.uri_of(analysis, within.module);
         Some(json!({ "uri": uri, "range": self.range(analysis, within)? }))
+    }
+
+    /// Whether a survey is of the texts the editor has.
+    pub(crate) fn is_current(&self, analysis: &Analysis) -> bool {
+        let mut documents = self.documents.iter();
+        documents.all(|(path, document)| {
+            let module = analysis.module(&self.module_path(path));
+            module.is_none_or(|module| Rc::ptr_eq(analysis.text(module), &document.text))
+        })
     }
 
     /// The files a compile reads in place of those on disk.
@@ -339,7 +363,7 @@ impl Workspace {
                 let packages = if root.starts_with(BUILT_IN) {
                     Packages::default()
                 } else {
-                    resolve_open(root, &mut *self.options.fetch, open.clone())?
+                    self.resolve(root, open.clone())?
                 };
                 survey(root, &self.options.platform, packages)
             })?;
@@ -359,12 +383,20 @@ impl Workspace {
         None
     }
 
+    fn resolve(&mut self, root: &Path, open: OpenFiles) -> Result<Packages, Diagnostic> {
+        let packages = resolve_open(root, &mut *self.options.fetch, open)?;
+        let urls = packages.tree.iter();
+        let roots = urls.filter_map(|used| packages.root(&used.written)?.parent());
+        self.downloaded.extend(roots.map(paths::canonical));
+        Ok(packages)
+    }
+
     /// What `faun check` and `faun-lint` say of the package at `root`. None
     /// where the compiler panicked.
     pub(crate) fn check(&mut self, root: &Path, open: OpenFiles) -> Option<Checked> {
         let mut lints = Vec::new();
         let checked = caught(|| {
-            let packages = resolve_open(root, &mut *self.options.fetch, open)?;
+            let packages = self.resolve(root, open)?;
             check(root, &self.options.platform, packages, &mut lints)
         })?;
         let diagnostics = checked.unwrap_or_else(|error| vec![error]);
@@ -391,11 +423,6 @@ impl Opened<'_> {
 
     pub(crate) fn location(&self, within: Within<Span>) -> Option<Value> {
         self.workspace.location(self.analysis, within)
-    }
-
-    /// Whether the survey is of the text the editor has.
-    pub(crate) fn is_current(&self) -> bool {
-        Rc::ptr_eq(self.analysis.text(self.module), &self.document.text)
     }
 }
 
