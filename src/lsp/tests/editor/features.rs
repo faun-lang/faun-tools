@@ -1,11 +1,8 @@
 //! Each feature, through the server's message loop.
 
-use crate::client::{Client, Place, covered, faun, options};
 use serde_json::{Value, json};
 
-const fn at<'a>(text: &'a str, code: &'a str, index: usize) -> Place<'a> {
-    Place { text, code, index }
-}
+use crate::client::{Client, Place, at, covered, edited, faun, options};
 
 fn labels(found: &Value) -> Vec<&str> {
     let items = found.as_array().into_iter().flatten();
@@ -15,18 +12,6 @@ fn labels(found: &Value) -> Vec<&str> {
 fn names(found: &Value) -> Vec<&str> {
     let items = found.as_array().into_iter().flatten();
     items.map(|item| item["name"].as_str().unwrap()).collect()
-}
-
-/// `text` with a rename's edits, which come in order.
-fn edited(text: &str, edits: &Value) -> String {
-    let mut written = text.to_owned();
-    for edit in edits.as_array().unwrap().iter().rev() {
-        let old = covered(text, &edit["range"]);
-        let start = old.as_ptr().addr() - text.as_ptr().addr();
-        let new = edit["newText"].as_str().unwrap();
-        written.replace_range(start..start + old.len(), new);
-    }
-    written
 }
 
 #[test]

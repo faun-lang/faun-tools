@@ -277,6 +277,11 @@ impl Place<'_> {
     }
 }
 
+/// The `index`th place `code` is in `text`.
+pub(crate) const fn at<'a>(text: &'a str, code: &'a str, index: usize) -> Place<'a> {
+    Place { text, code, index }
+}
+
 /// The text a range covers.
 pub(crate) fn covered<'a>(text: &'a str, range: &Value) -> &'a str {
     let offset = |position: &Value| {
@@ -293,6 +298,18 @@ pub(crate) fn covered<'a>(text: &'a str, range: &Value) -> &'a str {
         end.map_or(text.len(), |(at, _)| start + at)
     };
     &text[offset(&range["start"])..offset(&range["end"])]
+}
+
+/// `text` with a rename's edits, which come in order.
+pub(crate) fn edited(text: &str, edits: &Value) -> String {
+    let mut written = text.to_owned();
+    for edit in edits.as_array().unwrap().iter().rev() {
+        let old = covered(text, &edit["range"]);
+        let start = old.as_ptr().addr() - text.as_ptr().addr();
+        let new = edit["newText"].as_str().unwrap();
+        written.replace_range(start..start + old.len(), new);
+    }
+    written
 }
 
 /// The messages of `output`, read on a thread so that a wait for one can end.
