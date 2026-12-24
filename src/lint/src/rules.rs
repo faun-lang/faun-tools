@@ -5,6 +5,7 @@ mod branches;
 mod callbacks;
 mod chains;
 mod effects;
+mod failures;
 mod library;
 mod names;
 mod needless;
@@ -41,6 +42,8 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),
     ("passed_error", results::passed_error),
+    ("replaced_error", failures::replaced_error),
+    ("mapped_success", failures::mapped_success),
     ("block_of_one_if", branches::block_of_one_if),
     ("early_return", branches::early_return),
     ("named_effect", effects::named_effect),

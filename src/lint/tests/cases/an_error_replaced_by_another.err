@@ -1,0 +1,106 @@
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:11:3
+   |
+11 |   prices.get(at) is Ok(price) else return Error(Missing)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `price = prices.get(at).set_error(Missing)?`
+
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:17:3
+   |
+17 |   pairs.get(at) is Ok((a, b)) else return Error(NoPair(at))
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(a, b) = pairs.get(at).set_error(NoPair(at))?`
+
+lint: this `else` returns the error it is given
+  --> an_error_replaced_by_another.fn:18:3
+   |
+18 |   pairs.first() is Ok((c, _)) else return Error(Empty)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(c, _) = pairs.first()?`
+
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:24:3
+   |
+24 |   spans.get(at) is Ok({size, *}) else return Error({at, problem: Unbalanced})
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `{size, *} = spans.get(at).set_error({at, problem: Unbalanced})?`
+
+lint: this `else` returns the error it is given
+  --> an_error_replaced_by_another.fn:30:3
+   |
+30 |   ages.get(name) is Ok(age) else return Error(Missing)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `age = ages.get(name)?`
+
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:36:3
+   |
+36 |   row.first() is Ok(first) else return Error(Bare)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `first = row.first().set_error(Bare)?`
+
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:42:3
+   |
+42 |   count is Ok(count) else return Error("no count")
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `count = count.set_error("no count")?`
+
+lint: this `else` only replaces the error
+  --> an_error_replaced_by_another.fn:48:3
+   |
+48 |   (ns.first() | others.first()) is Ok(n) else return Error(Neither)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `n = (ns.first() | others.first()).set_error(Neither)?`
+
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:100:17
+    |
+100 | placed(text) -> Ok(Parcel(Nat.from_str(text)?))
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `Nat.from_str(text).map(Parcel)`
+
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:103:51
+    |
+103 | marked(text) -> if text == "-" then Ok(None) else Ok(Some(Nat.from_str(text)?))
+    |                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `Nat.from_str(text).map(Some)`
+
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:106:17
+    |
+106 | called(text) -> Ok(doubled(Nat.from_str(text)?))
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `Nat.from_str(text).map(doubled)`
+
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:112:23
+    |
+112 | borrowed(text, by) -> Ok(placed(text)?.scaled(by + 1).total())
+    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `placed(text).map(.scaled(by + 1).total())`
+
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:115:16
+    |
+115 | quiet(text) -> Ok(Nat.to_int(Nat.from_str(text)?))
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `Nat.from_str(text).map(Nat.to_int)`
+
+error: the package has 13 lints
+  = help: pass `--fix` to fix all

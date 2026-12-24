@@ -176,7 +176,10 @@ fn drops_error(facts: &Facts<'_>, expr: ExprId) -> bool {
 }
 
 /// A constructor of one field that a pattern matches, and the field.
-fn constructor<'a>(facts: &Facts<'a>, pattern: PatternId) -> Option<(&'a str, PatternId)> {
+pub(super) fn constructor<'a>(
+    facts: &Facts<'a>,
+    pattern: PatternId,
+) -> Option<(&'a str, PatternId)> {
     let tree = facts.tree();
     let Pattern::Constructor { name, fields, .. } = tree[pattern] else {
         return None;

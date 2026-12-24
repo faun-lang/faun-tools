@@ -21,6 +21,8 @@ the formatter's.
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
+| `replaced_error`       | `x is Ok(n) else return Error(Missing)`               | `n = x.set_error(Missing)?`       | only the new error is left to read     |
+| `mapped_success`       | `Ok(Price(parse(text)?))`                             | `parse(text).map(Price)`          | nothing is unwrapped to be wrapped     |
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
 | `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
 | `named_effect`         | `r = read!(f)`, then a line `r is …`                  | `read!(f) is …`                   | the name says no more than the call    |

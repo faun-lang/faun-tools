@@ -30,6 +30,14 @@ lint: `more` is read once, where the next line begins
    |
    = help: write the call there
 
+lint: this `else` only replaces the error
+  --> an_effect_named_for_the_next_line.fn:34:3
+   |
+34 |   more is Ok(last) else return Error("none")
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `last = more.set_error("none")?`
+
 lint: `answer` is read once, where the next line begins
   --> an_effect_named_for_the_next_line.fn:40:3
    |
@@ -54,5 +62,5 @@ lint: `args` is read once, where the next line begins
    |
    = help: write the call there
 
-error: the package has 7 lints
+error: the package has 8 lints
   = help: pass `--fix` to fix all

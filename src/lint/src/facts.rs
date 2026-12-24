@@ -262,6 +262,11 @@ impl<'a> Facts<'a> {
         test(expr) || self.tree().try_for_each_child(expr, inside).is_err()
     }
 
+    /// Whether `expr` names a type, as before the dot in `Nat.add`.
+    pub(crate) fn is_type(&self, expr: ExprId) -> bool {
+        matches!(self.kind(expr), ExprKind::Name(name) if name.is_capitalised(self.source))
+    }
+
     pub(crate) fn is_constant(&self, expr: ExprId) -> bool {
         match self.kind(expr) {
             ExprKind::Name(_) | ExprKind::Number(_) => true,
@@ -478,15 +483,19 @@ impl<'a> Facts<'a> {
 
     /// The standard library's name for what `expr` calls, such as `List.map`.
     pub(crate) fn called(&self, expr: ExprId) -> Option<&'a str> {
-        let symbol = match &self.typed(expr)?.kind {
-            TypedKind::Method(Target::Direct(symbol), _) => *symbol,
+        self.standard(self.callee(expr)?)
+    }
+
+    /// The function that `expr` calls.
+    pub(crate) fn callee(&self, expr: ExprId) -> Option<Symbol> {
+        match &self.typed(expr)?.kind {
+            TypedKind::Method(Target::Direct(symbol), _) => Some(*symbol),
             TypedKind::Call(head, _) => match head.kind {
-                TypedKind::Function(symbol) => symbol,
-                _ => return None,
+                TypedKind::Function(symbol) => Some(symbol),
+                _ => None,
             },
-            _ => return None,
-        };
-        self.standard(symbol)
+            _ => None,
+        }
     }
 
     pub(crate) fn standard(&self, symbol: Symbol) -> Option<&'a str> {

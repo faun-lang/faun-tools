@@ -1,0 +1,128 @@
+import faun {Map}
+
+export {
+  Parcel, borrowed, called, chosen, earliest, fallback, first_two, head, kept, known,
+  marked, nested, placed, priced, quiet, renamed, reported, spelled, tested, trusted,
+  wrapped,
+}
+
+priced : (List(Nat), Nat) -> Result(Nat, [Missing])
+priced(prices, at) -> (
+  prices.get(at) is Ok(price) else return Error(Missing)
+  Ok(price * 2)
+)
+
+first_two : (List((Nat, Nat)), Nat) -> Result(Nat, [NoPair(Nat), Empty])
+first_two(pairs, at) -> (
+  pairs.get(at) is Ok((a, b)) else return Error(NoPair(at))
+  pairs.first() is Ok((c, _)) else return Error(Empty)
+  Ok(a + b + c)
+)
+
+reported : (List({at: Nat, size: Nat}), Nat) -> Result(Nat, {at: Nat, problem: [Unbalanced]})
+reported(spans, at) -> (
+  spans.get(at) is Ok({size, *}) else return Error({at, problem: Unbalanced})
+  Ok(size)
+)
+
+known : (Map(Str, Nat), Str) -> Result(Nat, [Missing])
+known(ages, name) -> (
+  ages.get(name) is Ok(age) else return Error(Missing)
+  Ok(age + 1)
+)
+
+nested : List(List(Nat)) -> List(Result(Nat, [Bare]))
+nested(rows) -> rows.map(|row| (
+  row.first() is Ok(first) else return Error(Bare)
+  Ok(first + row.size())
+))
+
+renamed : Result(Nat, Str) -> Result(Nat, Str)
+renamed(count) -> (
+  count is Ok(count) else return Error("no count")
+  Ok(count + 1)
+)
+
+chosen : (List(Nat), List(Nat)) -> Result(Nat, [Neither])
+chosen(ns, others) -> (
+  (ns.first() | others.first()) is Ok(n) else return Error(Neither)
+  Ok(n + 1)
+)
+
+# A value that the wrong shape would not match, a second test, or an error that
+# is work to build.
+earliest : List(List(Nat)) -> Result(Nat, [Missing])
+earliest(rows) -> (
+  rows.first() is Ok([first, *]) else return Error(Missing)
+  Ok(first)
+)
+
+tested : List(Nat) -> Result(Nat, [Missing])
+tested(ns) -> (
+  ns.first() is Ok(n) & n > 3 else return Error(Missing)
+  Ok(n)
+)
+
+spelled : List(Nat) -> Result(Nat, Str)
+spelled(ns) -> (
+  ns.get(3) is Ok(n) else return Error("only ${ns.size()}")
+  Ok(n)
+)
+
+kept : List(Nat) -> Result(Nat, [Missing])
+kept(ns) -> (
+  ns.first() is Ok(_) else return Error(Missing)
+  Ok(ns.size())
+)
+
+fallback : List(Nat) -> Result(Nat, [Missing])
+fallback(ns) -> (
+  ns.first() is Ok(n) else return Ok(0)
+  Ok(n)
+)
+
+head : List(Nat) -> Result(Nat, [Empty])
+head(ns) -> (
+  ns.first() is Error(_) else return ns.last()
+  Error(Empty)
+)
+
+# `Ok` around a change to one value.
+Parcel : [Parcel(Nat)].(
+  total : Parcel -> Nat
+  total(Parcel(n)) -> n
+
+  scaled : (Parcel, Nat) -> Parcel
+  scaled(Parcel(n), by) -> Parcel(n * by)
+)
+
+placed : Str -> Result(Parcel, [Malformed])
+placed(text) -> Ok(Parcel(Nat.from_str(text)?))
+
+marked : Str -> Result([Some(Nat), None], [Malformed])
+marked(text) -> if text == "-" then Ok(None) else Ok(Some(Nat.from_str(text)?))
+
+called : Str -> Result(Parcel, [Malformed])
+called(text) -> Ok(doubled(Nat.from_str(text)?))
+
+doubled : Nat -> Parcel
+doubled(n) -> Parcel(n * 2)
+
+borrowed : (Str, Nat) -> Result(Nat, [Malformed])
+borrowed(text, by) -> Ok(placed(text)?.scaled(by + 1).total())
+
+quiet : Str -> Result(Int, [Malformed])
+quiet(text) -> Ok(Nat.to_int(Nat.from_str(text)?))
+
+# `?` widens the error, a second value, or a change with no name.
+trusted : Result(Nat, [Malformed]) -> Result(Parcel, [Malformed, TooBig])
+trusted(count) -> Ok(Parcel(count?))
+
+wrapped : (Str, Str) -> Result((Nat, Nat, Nat), [Malformed])
+wrapped(text, other) -> (
+  pair = both(text, other)?
+  Ok((pair.sum(), Nat.from_str(text)? + 1, 2))
+)
+
+both : (Str, Str) -> Result(List(Nat), [Malformed])
+both(text, other) -> Ok([Nat.from_str(text)?].append(Nat.from_str(other)?))
