@@ -342,6 +342,31 @@ fn a_name_is_renamed_wherever_it_is_written() {
 }
 
 #[test]
+fn an_import_keeps_the_name_it_gives() {
+    let mut client = Client::new();
+    let main = "import part {one: first}\n\ntwo = first + first\n";
+    let part = "export {one}\n\none = 1\n";
+    client.write("part.fn", part);
+    client.open("main.fn", main);
+    let mut rename = |code: &str, index| {
+        let more = json!({ "newName": "unit" });
+        let place = at(main, code, index);
+        let renamed = client.ask("rename", "main.fn", place, &more).unwrap();
+        renamed["changes"].clone()
+    };
+    let declared = rename("one", 0);
+    let given = rename("first", 1);
+    let (main_uri, part_uri) = (client.uri("main.fn"), client.uri("part.fn"));
+    let expected = main.replace("one", "unit");
+    assert_eq!(edited(main, &declared[&main_uri]), expected);
+    let expected = part.replace("one", "unit");
+    assert_eq!(edited(part, &declared[&part_uri]), expected);
+    let expected = main.replace("first", "unit");
+    assert_eq!(edited(main, &given[&main_uri]), expected);
+    assert_eq!(given[&part_uri], Value::Null);
+}
+
+#[test]
 fn a_rename_that_changes_a_meaning_is_rejected() {
     let mut client = Client::new();
     let text = "one = 1

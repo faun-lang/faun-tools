@@ -83,9 +83,9 @@ pub(crate) fn rename(
         .to_owned();
     check_name(&old, new)?;
     let found = references(opened.analysis, module, offset, true).unwrap_or_default();
-    let places = places(opened.analysis, &found);
+    let places = places(opened.analysis, &found, &old);
     let edits = edits(&opened, &places, new)?;
-    check_renamed(workspace, path, &places, new)?;
+    check_renamed(workspace, path, &places, new, found.len())?;
     Ok(json!({ "changes": edits }))
 }
 
@@ -110,11 +110,15 @@ fn check_name(old: &str, new: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn places(analysis: &Analysis, found: &[Within<Span>]) -> Places {
+/// The places that write `old`. A name that an import gives, as in
+/// `{area: cells}`, is another.
+fn places(analysis: &Analysis, found: &[Within<Span>], old: &str) -> Places {
     let mut places = Places::new();
     for module in analysis.survey.modules() {
         let within = found.iter().filter(|found| found.module == module.id);
         let mut spans: Vec<Span> = within.map(|found| found.at).collect();
+        let source = analysis.survey.source(module.id).text();
+        spans.retain(|at| at.text(source) == old);
         if spans.is_empty() {
             continue;
         }
@@ -203,12 +207,14 @@ fn error(checked: Option<Checked>) -> Option<String> {
     Some(error.message)
 }
 
-/// Analyzes the package as it would be renamed.
+/// Analyzes the package as it would be renamed, where `uses` places mean what
+/// is renamed.
 fn check_renamed(
     workspace: &mut Workspace,
     path: &Path,
     places: &Places,
     new: &str,
+    uses: usize,
 ) -> Result<(), String> {
     let root = workspace.root_of(path);
     let unsaved = workspace.unsaved();
@@ -238,7 +244,7 @@ fn check_renamed(
     let meant = meaning(first, *at).ok_or_else(clash)?;
     let is_same = |(path, at): &(PathBuf, Span)| meaning(path, *at) == Some(meant);
     let module = renamed.module(first).ok_or_else(clash)?;
-    if expected.iter().all(is_same) && renamed.uses(module, meant).len() == expected.len() {
+    if expected.iter().all(is_same) && renamed.uses(module, meant).len() == uses {
         Ok(())
     } else {
         Err(clash())
