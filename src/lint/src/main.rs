@@ -139,10 +139,10 @@ impl Fixes {
     }
 }
 
-/// A module of the standard library is named by its path under `std`,
-/// wherever `FAUN_STD` keeps it.
+/// A module of the standard library is named by its path under `faun`,
+/// wherever `FAUN_LIBRARY` keeps it.
 fn on_disk(name: &Path) -> PathBuf {
-    let path = name.strip_prefix("std").map_or_else(
+    let path = name.strip_prefix("faun").map_or_else(
         |_| name.to_path_buf(),
         |module| {
             faun_frontend::standard_path()

@@ -314,7 +314,7 @@ impl<'a> Facts<'a> {
         let symbols = &self.checked.context.symbols;
         symbols
             .text(symbol)
-            .starts_with("Mstd_")
+            .starts_with("Mfaun_")
             .then(|| symbols.spelling(symbol))
     }
 

@@ -22,11 +22,11 @@ use crate::text::{Difference, Encoding, Text, bounds};
 use crate::{Options, paths};
 
 /// The standard library's own folder in a compile, where it is built in.
-const BUILT_IN: &str = "<std>";
+const BUILT_IN: &str = "<faun>";
 
 /// The folder a diagnostic shows the standard library's modules in, wherever
 /// they are.
-const SHOWN: &str = "std";
+const SHOWN: &str = "faun";
 
 /// A survey blanks this many imports or definitions that keep a package from
 /// loading before it gives up.
@@ -148,7 +148,7 @@ impl Workspace {
 
     pub(crate) fn root_of(&mut self, path: &Path) -> PathBuf {
         if path.starts_with(&self.options.standard) {
-            return Path::new(BUILT_IN).join("std.fn");
+            return Path::new(BUILT_IN).join("faun.fn");
         }
         if let Some(root) = self.roots.get(path) {
             return root.clone();

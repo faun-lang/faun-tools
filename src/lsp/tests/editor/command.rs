@@ -34,13 +34,13 @@ fn downloads_nothing() {
     client.shut_down();
 }
 
-/// A standard library being worked on, which `FAUN_STD` names.
+/// A standard library being worked on, which `FAUN_LIBRARY` names.
 #[test]
 fn checks_the_standard_library_as_it_is_edited() {
     let copied = std::env::temp_dir().canonicalize().unwrap();
-    let copied = copied.join(format!("faun-lsp-std-{}", std::process::id()));
-    copy(&faun().join("std"), &copied);
-    let mut client = Client::of_command(&[("FAUN_STD", &copied)]);
+    let copied = copied.join(format!("faun-lsp-library-{}", std::process::id()));
+    copy(&faun().join("library"), &copied);
+    let mut client = Client::of_command(&[("FAUN_LIBRARY", &copied)]);
     let name = copied.join("nat.fn");
     let name = name.to_str().unwrap();
     let text = std::fs::read_to_string(name).unwrap();

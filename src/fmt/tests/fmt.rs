@@ -454,7 +454,7 @@ fn rebroken(source: &str, gap: &str) -> String {
 #[test]
 fn every_source_of_faun_has_one_layout_wherever_its_lines_break() {
     let mut sources = Vec::new();
-    for directory in ["eval", "examples", "src", "std"] {
+    for directory in ["eval", "examples", "library", "src"] {
         find_sources(&faun().join(directory), &mut sources);
     }
     // Some have syntax errors on purpose. This one is a megabyte of numbers.

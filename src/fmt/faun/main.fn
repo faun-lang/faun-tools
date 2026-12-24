@@ -2,7 +2,7 @@
 
 package {}
 
-import std.host {Host}
+import faun.host {Host}
 import tokens {tokenize}
 import structure {structure}
 import spacing {spaced}

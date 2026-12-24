@@ -23,7 +23,7 @@ fn serve(platform: Platform) -> Result<ExitCode, Diagnostic> {
     let cache = cache_directory()?;
     let options = faun_lsp::Options {
         platform,
-        standard: cache.join("std"),
+        standard: cache.join("library"),
         fetch: Box::new(Downloaded::under(cache)),
     };
     faun_lsp::serve(BufReader::new(io::stdin()), io::stdout().lock(), options)

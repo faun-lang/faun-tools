@@ -465,10 +465,10 @@ fn completion_knows_types_fields_and_imports() {
     client.write("tools/part.fn", "export {one, Two}\n\nTwo : Nat\none = 1\n");
     let modules = completions(&mut client, "import §\n");
     assert!(labels(&modules).contains(&"tools"), "{modules}");
-    assert!(labels(&modules).contains(&"std"), "{modules}");
+    assert!(labels(&modules).contains(&"faun"), "{modules}");
     let modules = completions(&mut client, "import tools.§\n");
     assert_eq!(labels(&modules), ["part"]);
-    let modules = completions(&mut client, "import std {Order}\nimport std.§\n");
+    let modules = completions(&mut client, "import faun {Order}\nimport faun.§\n");
     assert!(labels(&modules).contains(&"host"), "{modules}");
     let names = completions(&mut client, "import tools.part {§}\n");
     assert_eq!(labels(&names), ["Two", "one"]);

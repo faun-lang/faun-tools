@@ -43,7 +43,7 @@ vim.lsp.enable("faun")
 
 **To fix lints on save**, have the editor apply the code action `source.fixAll.faun`.
 
-**To edit `std`**, set `FAUN_STD` to its folder. Without it, going to a definition in the standard library opens a copy of the built-in source in Faun's cache, and changes to the copy have no effect.
+**To edit the standard library**, set `FAUN_LIBRARY` to its folder. Without it, going to a definition in it opens a copy of the built-in source in Faun's cache, and changes to the copy have no effect.
 
 ## How it works
 

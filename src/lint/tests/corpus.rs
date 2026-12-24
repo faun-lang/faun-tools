@@ -38,7 +38,7 @@ fn lints(faun: &Path, target: &str, path: &Path) -> Option<String> {
     let output = Command::new(env!("CARGO_BIN_EXE_faun-lint"))
         .args(["--target", target])
         .arg(path)
-        .env("FAUN_STD", faun.join("std"))
+        .env("FAUN_LIBRARY", faun.join("library"))
         .current_dir(faun)
         .output()
         .unwrap();
@@ -49,9 +49,9 @@ fn lints(faun: &Path, target: &str, path: &Path) -> Option<String> {
 #[test]
 fn the_standard_library_has_no_lints() {
     let faun = faun();
-    let library = lints(&faun, "x86_64-linux", &faun.join("std/std.fn"));
+    let library = lints(&faun, "x86_64-linux", &faun.join("library/faun.fn"));
     assert_eq!(library.as_deref(), Some(""));
-    for target in fs::read_dir(faun.join("std/targets")).unwrap() {
+    for target in fs::read_dir(faun.join("library/targets")).unwrap() {
         let target = target.unwrap();
         let host = target.path().join("host.fn");
         if host.is_file() {

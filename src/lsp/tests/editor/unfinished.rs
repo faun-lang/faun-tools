@@ -81,7 +81,7 @@ fn damage(folder: &str, every: usize, count: usize) {
 
 #[test]
 fn the_standard_library_cut_off() {
-    damage("std", 4, 2);
+    damage("library", 4, 2);
 }
 
 #[test]

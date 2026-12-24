@@ -5,7 +5,7 @@ is the same for an editor: text in, formatted text or an error out.
 
 ```console
 $ faun-fmt                    # format every source below this folder
-$ faun-fmt src/main.fn std    # format a file, and a folder's sources
+$ faun-fmt main.fn library    # format a file, and a folder's sources
 $ faun-fmt --check            # name the files that would change, and exit 1
 $ faun-fmt - < main.fn        # write the formatted text, for an editor
 ```
