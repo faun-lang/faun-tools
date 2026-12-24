@@ -28,7 +28,7 @@ fn downloads_nothing() {
     let found = client.diagnostics("main.fn");
     let message = found[0]["message"].as_str().unwrap();
     assert!(
-        message.contains("run `faun fetch` to download it"),
+        message.contains("run `faun check` to download it"),
         "{message}"
     );
     client.shut_down();

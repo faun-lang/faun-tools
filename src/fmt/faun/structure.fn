@@ -280,8 +280,8 @@ step(state, {kind, text, gap}) -> (
     importing: kind == Import | (state.importing & kind != Close),
     *state,
   }
-  form is Ok(form) else return Ok(state)
-  Ok({frame: empty_frame(form, at), outer: state.outer.append(state.frame), *state})
+  form is Ok(opened) else return Ok(state)
+  Ok({frame: empty_frame(opened, at), outer: state.outer.append(state.frame), *state})
 )
 
 # What a bracket or a string's piece opens, given the token before it.
