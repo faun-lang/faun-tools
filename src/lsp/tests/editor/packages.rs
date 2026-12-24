@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use crate::client::{Client, Place, at, edited};
+use crate::client::{Client, Place, at, covered, edited};
 
 const SHAPES: &str = "export {Shape, area, size}
 
@@ -193,6 +193,156 @@ one = small.cells()
         user.replace("cells", "area"),
     ];
     assert_eq!(renamed.unwrap(), expected);
+}
+
+/// `Tile : Nat` declares a type and a constructor.
+const TILES: &str = "export {Tile.*}
+
+Tile : Nat.(
+cells : Tile -> Nat
+cells(Tile(side)) -> side * side)
+";
+
+/// The import takes both.
+const TILED: &str = "package {uses: {tiles: \"../lib/tiles\"}}
+
+import tiles {Tile}
+
+one : Tile
+one = Tile(1)
+";
+
+/// The import takes the constructor as `Tile`, and the type as another name.
+const PAVED: &str = "package {uses: {tiles: \"../lib/tiles\"}}
+
+import tiles {Tile.*: Slab}
+
+two : Slab
+two = Tile(2)
+";
+
+const TILE_FILES: [(&str, &str); 3] = [
+    ("lib/tiles.fn", TILES),
+    ("paved/main.fn", PAVED),
+    ("tiled/main.fn", TILED),
+];
+
+fn tiles() -> Client {
+    let mut client = Client::new();
+    for (file, text) in TILE_FILES {
+        client.write(file, text);
+        client.open(file, text);
+    }
+    client
+}
+
+/// Where the type or its constructor is written `Tile`.
+const fn tile_places() -> [(&'static str, Place<'static>); 5] {
+    [
+        ("lib/tiles.fn", at(TILES, "Tile :", 0)),
+        ("lib/tiles.fn", at(TILES, "Tile(side", 0)),
+        ("paved/main.fn", at(PAVED, "Tile(2", 0)),
+        ("tiled/main.fn", at(TILED, "Tile}", 0)),
+        ("tiled/main.fn", at(TILED, "Tile(1", 0)),
+    ]
+}
+
+#[test]
+fn a_type_and_its_constructor_are_found_together() {
+    let mut client = tiles();
+    for (file, place) in tile_places() {
+        let expected = [
+            "lib/tiles.fn:1",
+            "lib/tiles.fn:3",
+            "lib/tiles.fn:4",
+            "lib/tiles.fn:5",
+            "paved/main.fn:3",
+            "paved/main.fn:3",
+            "paved/main.fn:5",
+            "paved/main.fn:6",
+            "tiled/main.fn:3",
+            "tiled/main.fn:5",
+            "tiled/main.fn:6",
+        ];
+        assert_eq!(references(&mut client, file, place), expected, "{file}");
+    }
+    let found = client.at("definition", "tiled/main.fn", at(TILED, "Tile(1", 0));
+    assert_eq!(covered(TILES, &found["range"]), "Tile");
+}
+
+#[test]
+fn a_type_and_its_constructor_are_renamed_together() {
+    let mut client = tiles();
+    let expected = TILE_FILES.map(|(_, text)| text.replace("Tile", "Square"));
+    for (file, place) in tile_places() {
+        let written = rename(&mut client, file, place, "Square", &TILE_FILES);
+        assert_eq!(written.unwrap(), expected, "{file}");
+    }
+    let texts = [("paved/main.fn", PAVED)];
+    let place = at(PAVED, "Slab", 1);
+    let written = rename(&mut client, "paved/main.fn", place, "Paving", &texts);
+    assert_eq!(written.unwrap(), [PAVED.replace("Slab", "Paving")]);
+}
+
+/// Of several constructors, only the one with the type's name is renamed.
+#[test]
+fn a_type_with_a_constructor_of_its_name_keeps_the_others() {
+    let mut client = Client::new();
+    let library = "export {Shape.*}
+
+Shape : [Shape(Nat), Round]
+
+one : Shape
+one = Shape(1)
+
+round = Round
+";
+    client.write("lib/shapes.fn", library);
+    client.open("lib/shapes.fn", library);
+    let texts = [("lib/shapes.fn", library)];
+    for index in 0..5 {
+        let place = at(library, "Shape", index);
+        let renamed = rename(&mut client, "lib/shapes.fn", place, "Form", &texts);
+        assert_eq!(renamed.unwrap(), [library.replace("Shape", "Form")]);
+        // Both could not be `Round`.
+        rename(&mut client, "lib/shapes.fn", place, "Round", &[]).unwrap_err();
+    }
+    let place = at(library, "Round", 1);
+    let renamed = rename(&mut client, "lib/shapes.fn", place, "Disc", &texts);
+    assert_eq!(renamed.unwrap(), [library.replace("Round", "Disc")]);
+}
+
+/// A dependent that writes neither the type nor the constructor has both, by
+/// another name's `.*`.
+#[test]
+fn a_constructor_that_is_not_written_can_clash() {
+    let mut client = Client::new();
+    let library = "export {Tile.*}\n\nTile : Nat\n";
+    let between = "package {uses: {tiles: \"../lib/tiles\"}}
+
+import tiles {Tile.*: Slab}
+
+export {Slab.*}
+";
+    let user = "package {uses: {between: \"../between/main\"}}
+
+import between {Slab.*}
+
+Card : [Heart, Spade]
+
+one : Slab -> Card
+one(_) -> Heart
+";
+    client.write("lib/tiles.fn", library);
+    client.write("between/main.fn", between);
+    client.write("user/main.fn", user);
+    client.open("lib/tiles.fn", library);
+    let place = at(library, "Tile", 1);
+    let texts = [("lib/tiles.fn", library), ("between/main.fn", between)];
+    rename(&mut client, "lib/tiles.fn", place, "Square", &texts).unwrap();
+    let error = rename(&mut client, "lib/tiles.fn", place, "Heart", &[]).unwrap_err();
+    let expected = "`Heart` cannot be used in `user/main.fn:";
+    assert!(error.starts_with(expected), "{error}");
 }
 
 #[test]

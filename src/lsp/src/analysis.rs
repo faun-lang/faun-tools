@@ -95,8 +95,38 @@ impl Analysis {
         self.survey.names(module)?.locals.get(&bound).copied()
     }
 
-    /// Where `meaning` is declared: each signature and clause, in order.
+    /// What shares its name with `meaning`. A type and its constructor with the
+    /// type's spelling are one name, the type first: `Email : Str` declares
+    /// both at once, and an import of `Email` can take both.
+    pub(crate) fn one_name(&self, meaning: Meaning) -> Vec<Meaning> {
+        let (Meaning::Type(name) | Meaning::Constructor(name)) = meaning else {
+            return vec![meaning];
+        };
+        let home = self.survey.home(name).map(|home| self.survey.module(home));
+        let types = home.into_iter().flat_map(|home| &home.scope.types);
+        let mut pairs = types.filter_map(|(spelling, binding)| {
+            let constructor = *binding.constructors.get(spelling)?;
+            Some([
+                Meaning::Type(binding.canonical),
+                Meaning::Constructor(constructor),
+            ])
+        });
+        let pair = pairs.find(|pair| pair.contains(&meaning));
+        pair.map_or_else(|| vec![meaning], Vec::from)
+    }
+
+    /// Where `meaning` is declared: each signature and clause, in order. The
+    /// type declares the constructor of `Email : Str`.
     pub(crate) fn declarations(&self, meaning: Meaning) -> Vec<Within<Declared>> {
+        let own = self.declared_as(meaning);
+        if own.is_empty() {
+            let one = self.one_name(meaning);
+            return self.declared_as(one[0]);
+        }
+        own
+    }
+
+    fn declared_as(&self, meaning: Meaning) -> Vec<Within<Declared>> {
         let (Meaning::Value(name) | Meaning::Type(name) | Meaning::Constructor(name)) = meaning
         else {
             return Vec::new();

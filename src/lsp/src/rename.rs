@@ -2,8 +2,8 @@
 //!
 //! The rules of scope do not decide here whether the new name is free. Each
 //! package that has the name is analyzed again as it would be written, and the
-//! rename is rejected unless each place still means the one thing, and nothing
-//! else does.
+//! rename is rejected unless each place still means what it did, and nothing else
+//! does.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -193,22 +193,29 @@ impl File {
         }
     }
 
-    /// The text with `new` at each place, and where each is then.
-    fn renamed(&self, new: &str) -> (String, Vec<Span>) {
+    /// The text with `new` at each place.
+    fn renamed(&self, new: &str) -> (String, Vec<Moved>) {
         let text = self.text.as_str();
         let mut written = String::with_capacity(text.len());
-        let mut spans = Vec::new();
+        let mut places = Vec::new();
         let mut from = 0;
         for &at in &self.places {
             let (start, end) = bounds(at);
             written.push_str(&text[from..start]);
             written.push_str(&self.written(at, new));
-            spans.push(Span::new(written.len() - new.len(), written.len()));
+            let after = Span::new(written.len() - new.len(), written.len());
+            places.push(Moved { before: at, after });
             from = end;
         }
         written.push_str(&text[from..]);
-        (written, spans)
+        (written, places)
     }
+}
+
+/// Where a name is in a text, and once it is renamed.
+struct Moved {
+    before: Span,
+    after: Span,
 }
 
 /// Where `{name}` is written in a record or its pattern, which stands for
@@ -251,8 +258,7 @@ struct Renamed<'a> {
     new: &'a str,
     before: OpenFiles,
     after: OpenFiles,
-    /// Where the new name is in each file.
-    places: BTreeMap<PathBuf, Vec<Span>>,
+    places: BTreeMap<PathBuf, Vec<Moved>>,
 }
 
 impl Renamed<'_> {
@@ -305,30 +311,11 @@ impl Renamed<'_> {
         })
     }
 
-    /// Checks that each place means the one thing, and nothing else does.
+    /// Checks that each place means what it did, and nothing else does.
     fn check_meaning(&mut self, root: &Path, named: &Named) -> Result<(), String> {
         let after = self.workspace.analyze(root, self.after.clone());
         let after = after.ok_or_else(|| self.clash(root))?;
-        let mut meant = None;
-        for (path, spans) in &self.places {
-            // Not every package has every file.
-            if named.analysis.module(path).is_none() {
-                continue;
-            }
-            let module = after.module(path);
-            let uses = module.and_then(|module| Some(&after.survey.names(module)?.uses));
-            let uses = uses.ok_or_else(|| self.clash(path))?;
-            for &span in spans {
-                let found = uses.iter().find(|found| found.span == span);
-                let found = found.ok_or_else(|| self.clash(path))?.meaning;
-                if found != *meant.get_or_insert(found) {
-                    return Err(self.clash(path));
-                }
-            }
-        }
-        let Some(meant) = meant else {
-            return Ok(());
-        };
+        let meant = self.meant(named, &after)?;
         let home = &named.analysis.survey.module(named.home).path;
         let home = after.module(home).ok_or_else(|| self.clash(home))?;
         let counted = |analysis: &Analysis, home, meaning| {
@@ -339,12 +326,44 @@ impl Renamed<'_> {
             }
             count
         };
-        let before = counted(&named.analysis, named.home, named.meaning);
-        let after = counted(&after, home, meant);
-        let more = after
-            .iter()
-            .find(|&(path, count)| before.get(path) != Some(count));
-        more.map_or(Ok(()), |(path, _)| Err(self.clash(path)))
+        for (was, is) in meant {
+            let before = counted(&named.analysis, named.home, was);
+            let after = counted(&after, home, is);
+            let more = after
+                .iter()
+                .find(|&(path, count)| before.get(path) != Some(count));
+            if let Some((path, _)) = more {
+                return Err(self.clash(path));
+            }
+        }
+        Ok(())
+    }
+
+    /// What the survey `after` calls each thing that the renamed places mean.
+    fn meant(&self, named: &Named, after: &Analysis) -> Result<BTreeMap<Meaning, Meaning>, String> {
+        let meaning = |analysis: &Analysis, path: &Path, span| {
+            let uses = &analysis.survey.names(analysis.module(path)?)?.uses;
+            let found = uses.iter().find(|found| found.span == span)?;
+            Some(found.meaning)
+        };
+        let mut meant = BTreeMap::new();
+        for (path, places) in &self.places {
+            // Not every package has every file.
+            if named.analysis.module(path).is_none() {
+                continue;
+            }
+            for place in places {
+                let was = meaning(&named.analysis, path, place.before);
+                let is = meaning(after, path, place.after);
+                let (Some(was), Some(is)) = (was, is) else {
+                    return Err(self.clash(path));
+                };
+                if *meant.entry(was).or_insert(is) != is {
+                    return Err(self.clash(path));
+                }
+            }
+        }
+        Ok(meant)
     }
 
     fn clash(&self, path: &Path) -> String {

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use faun_frontend::ModuleId;
-use faun_frontend::survey::DeclaredKind;
+use faun_frontend::survey::{Declared, DeclaredKind};
 use faun_frontend::uses::Meaning;
 use faun_syntax::Span;
 
@@ -34,7 +34,8 @@ pub(crate) struct Named {
     pub(crate) analysis: Rc<Analysis>,
     /// The module that declares it. A local's is the one it is in.
     pub(crate) home: ModuleId,
-    pub(crate) meaning: Meaning,
+    /// Two for a type and its constructor with the type's spelling.
+    pub(crate) meanings: Vec<Meaning>,
 }
 
 /// Where a name is declared, and as what.
@@ -57,26 +58,32 @@ impl Named {
         Some(Self {
             analysis: Rc::clone(analysis),
             home: declarations.first().map_or(module, |found| found.module),
-            meaning,
+            meanings: analysis.one_name(meaning),
         })
+    }
+
+    fn declarations(&self) -> Vec<Within<Declared>> {
+        let meanings = self.meanings.iter();
+        meanings
+            .flat_map(|&meaning| self.analysis.declarations(meaning))
+            .collect()
     }
 
     /// Every place that means it, in order.
     pub(crate) fn places(&self, with_declarations: bool) -> Vec<Within<Span>> {
-        let Self {
-            ref analysis,
-            home,
-            meaning,
-        } = *self;
-        let declared: Vec<_> = match meaning {
-            Meaning::Local(bound) => vec![bound],
-            _ => (analysis.declarations(meaning).iter())
+        let home = self.home;
+        let declared: BTreeSet<_> = match self.meanings[..] {
+            [Meaning::Local(bound)] => BTreeSet::from([bound]),
+            _ => (self.declarations().iter())
                 .map(|declared| declared.at.name)
                 .collect(),
         };
         let is_declared =
             |found: &Within<Span>| found.module == home && declared.contains(&found.at);
-        let mut found = analysis.uses(home, meaning);
+        let meanings = self.meanings.iter();
+        let mut found: Vec<_> = meanings
+            .flat_map(|&meaning| self.analysis.uses(home, meaning))
+            .collect();
         found.retain(|found| !is_declared(found));
         if with_declarations {
             found.extend(declared.iter().map(|&at| Within { module: home, at }));
@@ -95,12 +102,11 @@ impl Named {
 
     /// None for a local, a module or a field.
     fn declaration(&self) -> Option<Declaration> {
-        let declarations = self.analysis.declarations(self.meaning);
-        let first = declarations.first()?.at;
+        let first = self.declarations().first()?.at;
         let module = self.analysis.survey.module(self.home);
         let public = &module.public;
         let is_method = first.owner.is_some() && first.kind != DeclaredKind::Constructor;
-        let is_exported = match self.meaning {
+        let is_exported = |&meaning: &Meaning| match meaning {
             Meaning::Value(name) => public.values.values().any(|&value| value == name),
             Meaning::Type(name) => public.types.values().any(|found| found.canonical == name),
             Meaning::Constructor(name) => {
@@ -108,12 +114,13 @@ impl Named {
             }
             _ => false,
         };
+        let mut exported = self.meanings.iter().copied().filter(is_exported);
         Some(Declaration {
             path: module.path.clone(),
             at: first.name,
             // Whoever has a value can call its methods.
-            is_public: is_method || is_exported,
-            is_member: first.owner.is_some(),
+            is_public: is_method || exported.clone().next().is_some(),
+            is_member: is_method || exported.any(|of| matches!(of, Meaning::Constructor(_))),
         })
     }
 
@@ -134,9 +141,9 @@ impl Named {
         let mut uses = analysis.survey.names(home)?.uses.iter();
         let meaning = uses.find(|found| found.span == declared.at)?.meaning;
         Some(Self {
+            meanings: analysis.one_name(meaning),
             analysis: Rc::new(analysis),
             home,
-            meaning,
         })
     }
 }
