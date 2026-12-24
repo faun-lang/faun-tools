@@ -114,7 +114,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "faun-barb"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "num-bigint",
  "num-traits",
@@ -132,7 +132,7 @@ dependencies = [
 [[package]]
 name = "faun-diagnostics"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "serde",
  "unicode-width",
@@ -141,7 +141,7 @@ dependencies = [
 [[package]]
 name = "faun-driver"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "faun-barb",
  "faun-diagnostics",
@@ -152,7 +152,7 @@ dependencies = [
 [[package]]
 name = "faun-fetch"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "blake3",
  "faun-diagnostics",
@@ -180,7 +180,7 @@ dependencies = [
 [[package]]
 name = "faun-frontend"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "faun-barb",
  "faun-diagnostics",
@@ -225,7 +225,7 @@ dependencies = [
 [[package]]
 name = "faun-machine"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "faun-barb",
  "num-bigint",
@@ -236,7 +236,7 @@ dependencies = [
 [[package]]
 name = "faun-syntax"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "faun-diagnostics",
  "num-bigint",
@@ -246,7 +246,7 @@ dependencies = [
 [[package]]
 name = "faun-wasm32"
 version = "0.1.0"
-source = "git+https://github.com/faun-lang/faun#b21aff4ca4dcf9a9cd74c481d7500c0cc8a55291"
+source = "git+https://github.com/faun-lang/faun#94f97900eeb9bd75ae6200940ce3604b4517476b"
 dependencies = [
  "faun-barb",
  "faun-machine",
