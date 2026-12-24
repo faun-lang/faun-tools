@@ -85,20 +85,22 @@ measure(pieces) -> (
 # What a bracket can hold on to, with where each token ends instead of which it
 # is, and without a block too narrow to be worth breaking.
 located : (Hug, List(Measured)) -> Hug
-located(hug, measured) -> (
-  end = |at| measured.get(at).map(.end).ok_or(0)
-  is_worth_it = |opener| measured.get(opener).map(is_breakable) == Ok(True)
-  hug is (
-    Block(held) if is_worth_it(held.opener) then
-      Block({opener: end(held.opener), *held})
-    Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener) then Lambda({
-      bars: end(bars),
-      body: Ok({opener: end(held.opener), *held}),
-    })
-    Lambda({bars, *}) then Lambda({bars: end(bars), body: Error(Unheld)})
-    _ then Loose
-  )
+located(hug, measured) -> hug is (
+  Block(held) if is_worth_it(measured, held.opener) then
+    Block({opener: end_of(measured, held.opener), *held})
+  Lambda({bars, body: Ok(held)}) if is_worth_it(measured, held.opener) then Lambda({
+    bars: end_of(measured, bars),
+    body: Ok({opener: end_of(measured, held.opener), *held}),
+  })
+  Lambda({bars, *}) then Lambda({bars: end_of(measured, bars), body: Error(Unheld)})
+  _ then Loose
 )
+
+end_of : (List(Measured), Nat) -> Nat
+end_of(measured, at) -> measured.get(at).map(.end).ok_or(0)
+
+is_worth_it : (List(Measured), Nat) -> Bool
+is_worth_it(measured, opener) -> measured.get(opener).map(is_breakable) == Ok(True)
 
 is_breakable : Measured -> Bool
 is_breakable({piece: {role, *}, end, inside, *}) ->
