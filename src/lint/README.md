@@ -42,8 +42,8 @@ the formatter's.
 | `boolean_number`       | `if test then 1 else 0`                               | `test.to_nat()`                   | a `Bool` has a number                  |
 | `direct_conversion`    | `Int.of_nat(word.to_nat())`                           | `word.to_int()`                   | one step says it                       |
 | `plain_literal`        | `U64.wrap(1) << n` where a `U64` is needed            | `1 << n`                          | the program fixes the type already     |
-| `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
-| `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |
+| `interpolated_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
+| `needless_interpolation`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | an interpolation calls `inspect` itself        |
 | `printed_newline`      | `host.print!("done\n")`                               | `host.println!("done")`           | the name says that the line ends       |
 | `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                     |
 | `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions][style]    |

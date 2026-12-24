@@ -23,7 +23,7 @@ both(n) -> (
 )
 
 after : Nat -> Nat
-after(n) -> 1 + 8.times(n, |n| n + 3) * 2
+after(n) -> 1 + 8.times(n, |sum| sum + 3) * 2
 
 # Each of these needs the index or the list.
 indexed : Nat -> Nat

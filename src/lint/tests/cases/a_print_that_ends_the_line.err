@@ -22,7 +22,7 @@ lint: this `print!` ends the line itself
   |
   = help: call `println!`, without the `\n`
 
-lint: this string only splices a `Str`
+lint: this string only interpolates a `Str`
   --> a_print_that_ends_the_line.fn:11:15
    |
 11 |   host.print!("${name}")

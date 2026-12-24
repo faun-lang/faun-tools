@@ -44,21 +44,21 @@ pub(super) fn named_twice(
     })
 }
 
-/// `"${text}"` is `text`, and a splice calls `inspect` itself.
-pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+/// `"${text}"` is `text`, and an interpolation calls `inspect` itself.
+pub(super) fn needless_interpolation(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let tree = facts.tree();
     let ExprKind::String(parts) = facts.kind(expr) else {
         return None;
     };
-    if let [StringPart::Splice(only)] = tree[parts]
+    if let [StringPart::Interpolation(only)] = tree[parts]
         && is_text(facts, facts.ty(only)?)
     {
-        let message = "this string only splices a `Str`".to_owned();
+        let message = "this string only interpolates a `Str`".to_owned();
         let text = facts.text(only).to_owned();
         return Some(facts.replaced(expr, message, text, facts.level(only)));
     }
     tree[parts].iter().find_map(|part| match *part {
-        StringPart::Splice(value) => needless_inspect(facts, value),
+        StringPart::Interpolation(value) => needless_inspect(facts, value),
         StringPart::Text(_) => None,
     })
 }
@@ -67,7 +67,7 @@ fn is_text(facts: &Facts<'_>, ty: Ty) -> bool {
     Facts::is_named(ty, facts.checked.context.prelude.str_)
 }
 
-/// A splice shows a `Str` as it is, and a type not known here may be one.
+/// An interpolation shows a `Str` as it is, and a type not known here may be one.
 pub(super) fn may_be_text(facts: &Facts<'_>, ty: Ty) -> bool {
     is_text(facts, ty) || matches!(ty.view(), View::Var(_) | View::Rigid(_))
 }
@@ -84,7 +84,7 @@ fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     };
     (name.text(facts.source) == "inspect" && !may_be_text(facts, inspected.ty)).then(|| Finding {
         span: name.0,
-        message: "this splice calls `inspect` itself".to_owned(),
+        message: "this interpolation calls `inspect` itself".to_owned(),
         help: "remove the call".to_owned(),
         fix: Some(vec![Edit {
             span: facts.after(receiver, value),

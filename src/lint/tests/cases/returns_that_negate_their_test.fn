@@ -38,9 +38,9 @@ empty(xs, seen) -> (
 )
 
 found : (Result(Nat, Str), Nat) -> Nat
-found(result, n) -> (
-  if !(result is Ok(n) & n > 3) return 0
-  n
+found(result, least) -> (
+  if !(result is Ok(n) & n > least) return 0
+  least
 )
 
 seen : (Bool, Bool) -> Bool

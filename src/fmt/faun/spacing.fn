@@ -38,8 +38,8 @@ Before = {name: List(U8), sort: Sort, defines: Bool, tested: Bool}
 # the examples of a definition.
 spaced : List(Piece) -> List(Piece)
 spaced(pieces) -> (
-  pieces = groups(pieces).fold(pieces, |pieces, items|
-    parted(pieces, items, Error(None))
+  pieces = groups(pieces).fold(pieces, |so_far, items|
+    parted(so_far, items, Error(None))
   )
   first = pieces.find_index(|piece| piece.role != Note).ok_or(0)
   if pieces.get(first) is Ok({role: Keyword, text, *})

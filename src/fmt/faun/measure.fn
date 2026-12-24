@@ -85,20 +85,22 @@ measure(pieces) -> (
 # What a bracket can hold on to, with where each token ends instead of which it
 # is, and without a block too narrow to be worth breaking.
 located : (Hug, List(Measured)) -> Hug
-located(hug, measured) -> (
-  end = |at| measured.get(at).map(.end).ok_or(0)
-  is_worth_it = |opener| measured.get(opener).map(is_breakable) == Ok(True)
-  hug is (
-    Block(held) if is_worth_it(held.opener) then
-      Block({opener: end(held.opener), *held})
-    Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener) then Lambda({
-      bars: end(bars),
-      body: Ok({opener: end(held.opener), *held}),
-    })
-    Lambda({bars, *}) then Lambda({bars: end(bars), body: Error(Unheld)})
-    _ then Loose
-  )
+located(hug, measured) -> hug is (
+  Block(held) if is_worth_it(held.opener, measured) then
+    Block({opener: end_of(held.opener, measured), *held})
+  Lambda({bars, body: Ok(held)}) if is_worth_it(held.opener, measured) then Lambda({
+    bars: end_of(bars, measured),
+    body: Ok({opener: end_of(held.opener, measured), *held}),
+  })
+  Lambda({bars, *}) then Lambda({bars: end_of(bars, measured), body: Error(Unheld)})
+  _ then Loose
 )
+
+end_of : (Nat, List(Measured)) -> Nat
+end_of(at, measured) -> measured.get(at).map(.end).ok_or(0)
+
+is_worth_it : (Nat, List(Measured)) -> Bool
+is_worth_it(opener, measured) -> measured.get(opener).map(is_breakable) == Ok(True)
 
 is_breakable : Measured -> Bool
 is_breakable({piece: {role, *}, end, inside, *}) ->
@@ -133,7 +135,7 @@ place(state, piece) -> (
   end = start
     + piece.text.count(|byte| (byte & 0xc0) != 0x80)
     + (if piece.comma then 1 else 0)
-  brackets = state.brackets
+  around = state.brackets
     .last()
     .ok_or({
       touching: False,
@@ -143,11 +145,11 @@ place(state, piece) -> (
       literals: False,
       hug: Loose,
     })
-  breaks = breaks(state.last, piece, brackets)
+  breaks = breaks(state.last, piece, around)
   measured = {
     space,
     breaks: state.noted | breaks,
-    parts: !state.noted & breaks & brackets.sequence,
+    parts: !state.noted & breaks & around.sequence,
     strength: strength(piece),
     *unreached(piece, start, end),
   }

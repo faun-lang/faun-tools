@@ -63,8 +63,8 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("ignored_unit", effects::ignored_unit),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
-    ("spliced_text", strings::spliced_text),
-    ("needless_splice", needless::needless_splice),
+    ("interpolated_text", strings::interpolated_text),
+    ("needless_interpolation", needless::needless_interpolation),
     ("needless_parentheses", needless::needless_parentheses),
 ];
 

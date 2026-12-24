@@ -1,7 +1,6 @@
 use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Pattern, Span, UnaryOp};
 
 use super::Finding;
-use super::clauses::{mentions, names};
 use super::collections::{ascii_class, scalar};
 use crate::Edit;
 use crate::facts::{Facts, Level};
@@ -76,14 +75,10 @@ pub(super) fn tested_tuple(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         return None;
     };
     let mut tests = Vec::new();
-    let mut bound: Vec<&str> = Vec::new();
     for (&value, &member) in tree[values].iter().zip(&tree[members]) {
-        let text = facts.text(value);
-        let is_shadowed = bound.iter().any(|name| mentions(text, name) > 0);
-        if is_shadowed || facts.has_effect(value) || text.contains('?') {
+        if facts.has_effect(value) || facts.text(value).contains('?') {
             return None;
         }
-        bound.extend(names(facts, member));
         let tested = facts.at_least(value, Level::Comparison);
         let written = tree[member].span().text(facts.source);
         match tree[member] {

@@ -288,7 +288,7 @@ fn read_types(facts: &Facts<'_>, expr: ExprId, names: &[&str], found: &mut Vec<T
     if names.iter().any(|name| facts.is_name(expr, name)) {
         let read = facts.typed(expr)?;
         found.push(match &read.kind {
-            TypedKind::Spliced { value, .. } => value.ty,
+            TypedKind::Interpolated { value, .. } => value.ty,
             _ => read.ty,
         });
     }

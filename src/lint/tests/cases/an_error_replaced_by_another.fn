@@ -39,8 +39,8 @@ nested(rows) -> rows.map(|row| (
 
 renamed : Result(Nat, Str) -> Result(Nat, Str)
 renamed(count) -> (
-  count is Ok(count) else return Error("no count")
-  Ok(count + 1)
+  count is Ok(n) else return Error("no count")
+  Ok(n + 1)
 )
 
 chosen : (List(Nat), List(Nat)) -> Result(Nat, [Neither])

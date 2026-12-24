@@ -1,4 +1,4 @@
-export {alone, asked!, bound, equal, half, parsed, played, shadowed, timed}
+export {alone, asked!, bound, equal, half, parsed, played, timed}
 
 played : (Str, Str) -> Bool
 played(from, to) -> Nat.from_str(from) is Ok(a) & Nat.from_str(to) is Ok(b) & a < b
@@ -15,11 +15,7 @@ half(a, b) -> (
 alone : (Bool, Nat, Nat) -> Bool
 alone(sure, a, b) -> sure | (a is 1 & b is 2)
 
-# The second value reads a name that the first pattern gives again, a member
-# is only named, there are arms, the tuple has a name, or a value returns early.
-shadowed : (Result(Nat, Str), Nat) -> Bool
-shadowed(found, n) -> (found, n + 1) is (Ok(n), 3) & n == 1
-
+# A member is only named, there are arms, or a value has an effect or returns early.
 bound : (Nat, Nat) -> Nat
 bound(a, b) -> if (a, b * 2) is (1, twice) then twice else 0
 
@@ -36,4 +32,4 @@ asked! : ({} => Nat, Nat) => Bool
 asked!(ask!, n) -> (n, ask!({})) is (1, 2)
 
 expect played("1", "2") & !played("2", "1") & !played("a", "2")
-expect timed(Ok(3), 6) == 1 & timed(Ok(3), 5) == 0 & shadowed(Ok(1), 2)
+expect timed(Ok(3), 6) == 1 & timed(Ok(3), 5) == 0

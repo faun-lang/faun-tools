@@ -49,10 +49,10 @@ lint: this `else` only replaces the error
 lint: this `else` only replaces the error
   --> an_error_replaced_by_another.fn:42:3
    |
-42 |   count is Ok(count) else return Error("no count")
-   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+42 |   count is Ok(n) else return Error("no count")
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-   = help: write `count = count.set_error("no count")?`
+   = help: write `n = count.set_error("no count")?`
 
 lint: this `else` only replaces the error
   --> an_error_replaced_by_another.fn:48:3

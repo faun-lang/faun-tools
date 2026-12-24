@@ -9,7 +9,7 @@ lint: this range only counts how often to repeat
 lint: this range only counts how often to repeat
  --> a_range_that_only_counts.fn:7:20
   |
-7 | cooled(n, heat) -> List.range(2 * n + 1).fold(heat, |heat, _| halved(heat))
+7 | cooled(n, heat) -> List.range(2 * n + 1).fold(heat, |left, _| halved(left))
   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
   = help: write `(2 * n + 1).times`, without the `_`
@@ -33,7 +33,7 @@ lint: this range only counts how often to repeat
 lint: this range only counts how often to repeat
   --> a_range_that_only_counts.fn:27:17
    |
-27 | after(n) -> 1 + List.range(8).fold(n, |n, _| n + 3) * 2
+27 | after(n) -> 1 + List.range(8).fold(n, |sum, _| sum + 3) * 2
    |                 ^^^^^^^^^^^^^^^^^^
    |
    = help: write `8.times`, without the `_`

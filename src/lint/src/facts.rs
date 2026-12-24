@@ -187,10 +187,10 @@ impl<'a> Facts<'a> {
             expr = parent;
         }
         let found = *self.typed.exprs.get(&(self.module, self.span(expr)))?;
-        // What a splice shows is at the splice's place, and what a section
+        // What an interpolation shows is at its place, and what a section
         // returns at the section's.
         match &found.kind {
-            TypedKind::Spliced { value, .. } => Some(value),
+            TypedKind::Interpolated { value, .. } => Some(value),
             TypedKind::Lambda(_, body)
                 if body.span == found.span && !matches!(self.kind(expr), ExprKind::Section(_)) =>
             {
