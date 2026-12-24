@@ -21,6 +21,7 @@ the formatter's.
 | `same_result`          | `f(23) -> Busy`, then `f(24) -> Busy`                 | `f(23 \| 24) -> Busy`             | the result is written once             |
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
+| `written_walk`         | `f([], s) -> s`, `f([x, *xs], s) -> f(xs, s + x)`     | `xs.fold(s, Nat.add)`             | the name says what the clauses do      |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
@@ -55,5 +56,8 @@ the last and `max_on(k)` the first.
 
 `same_result` joins cases only where the function then has that result once, so
 a table in order stays in order.
+
+`written_walk` knows the exact clauses of `fold`, `try_fold`, `all`, `any`,
+`drop_while` and `Nat.times`, and leaves the rewriting to you.
 
 [style]: https://github.com/faun-lang/faun/blob/main/docs/STYLE.md

@@ -1,0 +1,106 @@
+lint: these clauses are a `List.fold` written out
+ --> a_walk_that_a_method_does.fn:6:1
+  |
+6 | sum([], total) -> total
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: call `List.fold` in one clause
+
+lint: these clauses are a `List.fold` written out
+  --> a_walk_that_a_method_does.fn:11:1
+   |
+11 | total(_, [], found) -> found
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.fold` in one clause
+
+lint: these clauses are a `List.fold` written out
+  --> a_walk_that_a_method_does.fn:18:1
+   |
+18 | reached(at, []) -> at
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.fold` in one clause
+
+lint: these clauses are a `List.try_fold` written out
+  --> a_walk_that_a_method_does.fn:22:1
+   |
+22 | parsed([], total) -> Ok(total)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.try_fold` in one clause
+
+lint: these clauses are a `Nat.times` written out
+  --> a_walk_that_a_method_does.fn:29:1
+   |
+29 | repeated(_, 0, text) -> text
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `Nat.times` in one clause
+
+lint: these clauses are a `Nat.times` written out
+  --> a_walk_that_a_method_does.fn:33:1
+   |
+33 | twice(0, n) -> n
+   | ^^^^^^^^^^^^^^^^
+   |
+   = help: call `Nat.times` in one clause
+
+lint: these clauses are a `List.drop_while` written out
+  --> a_walk_that_a_method_does.fn:37:1
+   |
+37 | spaces([' ' | '\t', *rest]) -> spaces(rest)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.drop_while` in one clause
+
+lint: these clauses are a `List.drop_while` written out
+  --> a_walk_that_a_method_does.fn:41:1
+   |
+41 | skipped([], _) -> []
+   | ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.drop_while` in one clause
+
+lint: these clauses are a `List.all` written out
+  --> a_walk_that_a_method_does.fn:46:1
+   |
+46 | all_small([], _) -> True
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.all` in one clause
+
+lint: these clauses are a `List.any` written out
+  --> a_walk_that_a_method_does.fn:50:1
+   |
+50 | any_small([], _) -> False
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.any` in one clause
+
+lint: one branch of this `if` is only `True`
+  --> a_walk_that_a_method_does.fn:51:33
+   |
+51 | any_small([x, *rest], limit) -> if x < limit then True else any_small(rest, limit)
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `x < limit | any_small(rest, limit)`
+
+lint: these clauses are a `List.all` written out
+  --> a_walk_that_a_method_does.fn:54:1
+   |
+54 | every([]) -> True
+   | ^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.all` in one clause
+
+lint: these clauses are a `List.fold` written out
+  --> a_walk_that_a_method_does.fn:60:3
+   |
+60 |   plus(total, []) -> total
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `List.fold` in one clause
+
+error: the package has 13 lints
+  = help: pass `--fix` to fix 1

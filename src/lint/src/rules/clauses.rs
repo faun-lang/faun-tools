@@ -1,27 +1,50 @@
 //! What a function's clauses, or the arms of a match, say of each other.
 
 use faun_frontend::ast::{
-    Arm, Clause, ExprId, ExprKind, Item, MethodItem, Pattern, PatternId, Results, Run, Span,
+    Arm, Clause, ExprId, ExprKind, Item, MethodItem, Name, Pattern, PatternId, Results, Run, Span,
     Statement,
 };
 use faun_frontend::check::Ty;
 use faun_frontend::typed::ExprKind as TypedKind;
 
-use super::{Finding, guards};
+use super::{Finding, guards, walks};
 use crate::Edit;
 use crate::facts::Facts;
+
+/// The clauses of one function, or one method, in the order written.
+pub(super) struct Group<'a> {
+    /// The type a method is of.
+    pub(super) owner: Option<Name>,
+    pub(super) clauses: Vec<&'a Clause>,
+}
+
+impl Group<'_> {
+    /// Its name with its type's, as in `List.map`.
+    pub(super) fn name(&self, facts: &Facts<'_>) -> Option<String> {
+        let name = self.clauses.first()?.name.text(facts.source);
+        Some(self.owner.map_or_else(
+            || name.to_owned(),
+            |owner| format!("{}.{name}", owner.text(facts.source)),
+        ))
+    }
+}
 
 /// Checks each function once.
 pub(super) fn all(facts: &Facts<'_>) -> Vec<(&'static str, Finding)> {
     let mut found = Vec::new();
     for group in groups(facts) {
-        let cases: Vec<_> = group.iter().map(|clause| Case::of(clause)).collect();
+        let cases: Vec<_> = group
+            .clauses
+            .iter()
+            .map(|clause| Case::of(clause))
+            .collect();
         let joined = same_result(facts, &cases, "clauses").into_iter();
         found.extend(joined.map(|finding| ("same_result", finding)));
         let guarded = cases
             .iter()
             .filter_map(|case| guards::literal_guard(facts, case));
         found.extend(guarded.map(|finding| ("literal_guard", finding)));
+        found.extend(walks::written_walk(facts, &group).map(|finding| ("written_walk", finding)));
     }
     found
 }
@@ -46,14 +69,13 @@ pub(super) fn arms(facts: &Facts<'_>, expr: ExprId) -> Vec<(&'static str, Findin
         .collect()
 }
 
-/// The clauses of each function and method, in the order written.
-fn groups<'a>(facts: &Facts<'a>) -> Vec<Vec<&'a Clause>> {
+fn groups<'a>(facts: &Facts<'a>) -> Vec<Group<'a>> {
     let mut groups = Vec::new();
     let clauses = facts.syntax.items.iter().map(|item| match item {
         Item::Clause(clause) => Some(clause),
         _ => None,
     });
-    collect(facts, clauses, &mut groups);
+    collect(facts, None, clauses, &mut groups);
     for item in &facts.syntax.items {
         if let Item::Data(data) = item {
             let methods = facts.tree()[data.methods]
@@ -62,7 +84,7 @@ fn groups<'a>(facts: &Facts<'a>) -> Vec<Vec<&'a Clause>> {
                     MethodItem::Clause(clause) => Some(clause),
                     _ => None,
                 });
-            collect(facts, methods, &mut groups);
+            collect(facts, Some(data.name), methods, &mut groups);
         }
     }
     groups
@@ -70,16 +92,20 @@ fn groups<'a>(facts: &Facts<'a>) -> Vec<Vec<&'a Clause>> {
 
 fn collect<'a>(
     facts: &Facts<'_>,
+    owner: Option<Name>,
     items: impl Iterator<Item = Option<&'a Clause>>,
-    groups: &mut Vec<Vec<&'a Clause>>,
+    groups: &mut Vec<Group<'a>>,
 ) {
     let mut last = None;
     for clause in items {
         let name = clause.map(|clause| clause.name.text(facts.source));
         if let Some(clause) = clause {
             match groups.last_mut().filter(|_| last == name) {
-                Some(group) => group.push(clause),
-                None => groups.push(vec![clause]),
+                Some(group) => group.clauses.push(clause),
+                None => groups.push(Group {
+                    owner,
+                    clauses: vec![clause],
+                }),
             }
         }
         last = name;
@@ -406,4 +432,10 @@ pub(super) fn mentions(text: &str, word: &str) -> usize {
     text.split(|character| !is_word(character))
         .filter(|&found| found == word)
         .count()
+}
+
+/// What a clause without a guard returns.
+pub(super) fn result(clause: &Clause) -> Option<ExprId> {
+    let results = clause.results;
+    results.otherwise.filter(|_| results.guarded.is_empty())
 }

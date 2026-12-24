@@ -476,6 +476,10 @@ impl<'a> Facts<'a> {
             .is_some_and(|name| types.contains(&name))
     }
 
+    pub(crate) fn is_natural(&self, expr: ExprId) -> bool {
+        matches!(self.ty(expr).map(Ty::view), Some(View::Named(name, _)) if self.standard(name) == Some("Nat"))
+    }
+
     /// The standard library's name for what `expr` calls, such as `List.map`.
     pub(crate) fn called(&self, expr: ExprId) -> Option<&'a str> {
         let symbol = match &self.typed(expr)?.kind {

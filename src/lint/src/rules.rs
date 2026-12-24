@@ -15,6 +15,7 @@ mod results;
 mod strings;
 mod successes;
 mod tests;
+mod walks;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
 use faun_syntax::visit::{Visit, walk_clause, walk_expr, walk_item, walk_module, walk_pattern};
