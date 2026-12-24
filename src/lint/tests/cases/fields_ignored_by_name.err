@@ -1,0 +1,50 @@
+lint: this pattern ignores 2 fields by name
+ --> fields_ignored_by_name.fn:7:12
+  |
+7 |   fuel(Lit({fuel, heat: _, since: _})) -> fuel
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `*` for them
+
+lint: this pattern ignores 2 fields by name
+  --> fields_ignored_by_name.fn:12:6
+   |
+12 | area({width, depth, height: _, label: _}) -> width * depth
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `*` for them
+
+lint: this pattern ignores 3 fields by name
+  --> fields_ignored_by_name.fn:15:7
+   |
+15 | named({width: _, depth: _, height: _, label: "crate"}, _) -> True
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `*` for them
+
+lint: this pattern ignores 4 fields by name
+  --> fields_ignored_by_name.fn:16:7
+   |
+16 | named({width: _, depth: _, height: _, label: _}, name) -> name.is_empty()
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `_` for them
+
+lint: this pattern ignores 2 fields by name
+  --> fields_ignored_by_name.fn:19:7
+   |
+19 |   Lit({heat, fuel: _, since: _}) then heat > 100
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `*` for them
+
+lint: this pattern ignores 2 fields by name
+  --> fields_ignored_by_name.fn:24:10
+   |
+24 | corner([({width: 0, depth, height: _, label: _}, _), *_]) -> depth
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `*` for them
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix all

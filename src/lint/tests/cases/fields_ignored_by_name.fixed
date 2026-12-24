@@ -1,0 +1,36 @@
+export {Kiln.*, area, corner, heat, named, passed, power, warm}
+
+Box = {width: Nat, depth: Nat, height: Nat, label: Str}
+
+Kiln : [Cold, Lit({fuel: Str, heat: Nat, since: Nat})].(
+  fuel : Kiln -> Str
+  fuel(Lit({fuel, *})) -> fuel
+  fuel(Cold) -> ""
+)
+
+area : Box -> Nat
+area({width, depth, *}) -> width * depth
+
+named : (Box, Str) -> Bool
+named({label: "crate", *}, _) -> True
+named(_, name) -> name.is_empty()
+
+warm(kiln) -> kiln is (
+  Lit({heat, *}) then heat > 100
+  Cold then False
+)
+
+corner : List((Box, Nat)) -> Nat
+corner([({width: 0, depth, *}, _), *_]) -> depth
+corner(_) -> 0
+
+# One name costs little, and the names in the others say what the type is.
+heat : {heat: Nat, since: Nat} -> Nat
+heat({heat, since: _}) -> heat
+
+passed(found) -> found is (
+  Ok({at, line: _, column: _}) then at
+  Error(_) then 0
+)
+
+power({volts, amps, ohms: _, watts: _}) -> volts * amps

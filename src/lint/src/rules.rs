@@ -143,6 +143,9 @@ impl Visit for Rules<'_> {
     }
 
     fn pattern(&mut self, tree: &Tree, pattern: PatternId) {
+        if let Some(finding) = records::ignored_fields(self.facts, pattern) {
+            self.add("ignored_fields", finding);
+        }
         if let Pattern::Record { fields, .. } = tree[pattern] {
             let fields = tree[fields].iter().filter_map(|field| {
                 let Pattern::Bind(name) = tree[field.pattern] else {

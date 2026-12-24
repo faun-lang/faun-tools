@@ -1,6 +1,9 @@
 //! What the rules read of a module: its syntax, and what the checker found.
 
-use faun_frontend::ast::{BinaryOp, Clause, ExprId, ExprKind, Name, Span, Statement, Tree};
+use faun_frontend::ast::{
+    BinaryOp, Clause, ExprId, ExprKind, Item, MethodItem, Name, Pattern, PatternId, Span,
+    Statement, Tree,
+};
 use faun_frontend::check::{Ty, View};
 use faun_frontend::typed::{
     Clause as TypedClause, Definition, Expr, ExprKind as TypedKind, Function, Target,
@@ -55,8 +58,7 @@ pub(crate) struct Facts<'a> {
     pub(crate) syntax: &'a faun_syntax::Module,
     pub(crate) comments: Vec<Span>,
     typed: &'a Typed<'a>,
-    parents: HashMap<ExprId, ExprId>,
-    clauses: Vec<Name>,
+    outline: Outline,
 }
 
 /// How long the formatter lets a line be.
@@ -115,8 +117,7 @@ impl<'a> Facts<'a> {
             syntax: &file.module,
             comments: file.comments().collect(),
             typed,
-            parents: outline.parents,
-            clauses: outline.clauses,
+            outline,
         }
     }
 
@@ -149,7 +150,7 @@ impl<'a> Facts<'a> {
     }
 
     pub(crate) fn parent(&self, expr: ExprId) -> Option<ExprId> {
-        self.parents.get(&expr).copied()
+        self.outline.parents.get(&expr).copied()
     }
 
     /// The checker keeps the place of the parentheses around a value.
@@ -170,12 +171,51 @@ impl<'a> Facts<'a> {
         self.typed.functions.get(&(self.module, name)).copied()
     }
 
+    /// Whether a signature or a declared type says what `pattern` matches, so
+    /// that the pattern itself does not have to.
+    pub(crate) fn is_declared(&self, mut pattern: PatternId) -> bool {
+        while let Some(&parent) = self.outline.pattern_parents.get(&pattern) {
+            if let Pattern::Constructor { name, .. } = self.tree()[parent] {
+                return self.is_constructor(name.text(self.source));
+            }
+            pattern = parent;
+        }
+        let function = self.outline.parameters.get(&pattern);
+        function.is_some_and(|name| self.is_signed(name.text(self.source)))
+    }
+
+    /// `Ok` and `Error` are of whatever type is in them, as a tag is.
+    fn is_constructor(&self, word: &str) -> bool {
+        let symbols = &self.checked.context.symbols;
+        let types = self.checked.program.data.values();
+        !matches!(word, "Ok" | "Error")
+            && types
+                .flat_map(|data| &data.constructors)
+                .any(|constructor| {
+                    symbols.spelling(constructor.name).rsplit('.').next() == Some(word)
+                })
+    }
+
+    fn is_signed(&self, word: &str) -> bool {
+        let is_named = |name: Name| name.text(self.source) == word;
+        self.syntax.items.iter().any(|item| {
+            match item {
+            Item::Signature(signature) => is_named(signature.name),
+            Item::Data(data) => self.tree()[data.methods].iter().any(|method| {
+                matches!(method, MethodItem::Signature(signature) if is_named(signature.name))
+            }),
+            _ => false,
+        }
+        })
+    }
+
     /// Whether `expr`, a call of `called`, is where the same type defines
     /// `method`, which cannot call itself.
     pub(crate) fn defines(&self, expr: ExprId, called: &str, method: &str) -> bool {
         let at = self.span(expr).start;
         self.function(called).is_some()
             && self
+                .outline
                 .clauses
                 .iter()
                 .rev()
@@ -304,15 +344,9 @@ impl<'a> Facts<'a> {
         (before, after.unwrap_or_default())
     }
 
-    /// `parts` in brackets in the place of `expr`, on one line if they fit.
-    pub(crate) fn laid_out(
-        &self,
-        expr: ExprId,
-        open: &str,
-        parts: &[String],
-        close: &str,
-    ) -> String {
-        let before = self.before(self.span(expr));
+    /// `parts` in brackets at `at`, on one line if they fit.
+    pub(crate) fn laid_out(&self, at: Span, open: &str, parts: &[String], close: &str) -> String {
+        let before = self.before(at);
         let line = format!("{open}{}{close}", parts.join(", "));
         if !line.contains('\n') && before.chars().count() + line.chars().count() <= COLUMNS {
             return line;
@@ -477,11 +511,17 @@ struct Outline {
     parents: HashMap<ExprId, ExprId>,
     /// In the order written.
     clauses: Vec<Name>,
+    pattern_parents: HashMap<PatternId, PatternId>,
+    /// What each parameter is one of.
+    parameters: HashMap<PatternId, Name>,
 }
 
 impl faun_syntax::visit::Visit for Outline {
     fn clause(&mut self, tree: &Tree, clause: &Clause) {
         self.clauses.push(clause.name);
+        let parameters = tree[clause.patterns].iter();
+        self.parameters
+            .extend(parameters.map(|&parameter| (parameter, clause.name)));
         faun_syntax::visit::walk_clause(self, tree, clause);
     }
 
@@ -490,5 +530,12 @@ impl faun_syntax::visit::Visit for Outline {
             self.parents.insert(child, expr);
         });
         faun_syntax::visit::walk_expr(self, tree, expr);
+    }
+
+    fn pattern(&mut self, tree: &Tree, pattern: PatternId) {
+        tree.for_each_subpattern(pattern, |part| {
+            self.pattern_parents.insert(part, pattern);
+        });
+        faun_syntax::visit::walk_pattern(self, tree, pattern);
     }
 }

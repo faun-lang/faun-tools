@@ -1,6 +1,7 @@
-use faun_frontend::ast::{ExprId, ExprKind, Field};
+use faun_frontend::ast::{ExprId, ExprKind, Field, Pattern, PatternId};
 
 use super::Finding;
+use crate::Edit;
 use crate::facts::{Facts, Level};
 
 /// `{x: 1, y: p.y, z: p.z}` is `{x: 1, *p}`.
@@ -28,7 +29,7 @@ pub(super) fn copied_fields(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> 
     let rest = format!("*{from}");
     let help = format!("end with `{rest}`");
     kept.push(rest);
-    let text = facts.laid_out(expr, "{", &kept, "}");
+    let text = facts.laid_out(facts.span(expr), "{", &kept, "}");
     Some(Finding {
         help,
         ..facts.replaced(expr, message, text, Level::Postfix)
@@ -74,4 +75,37 @@ fn same_type(facts: &Facts<'_>, record: ExprId, base: ExprId) -> bool {
             if matches!(facts.kind(head), ExprKind::Name(name) if name.is_capitalised(facts.source)))
     });
     facts.ty(record) == Some(ty) || wrapped.is_some_and(|parent| facts.ty(parent) == Some(ty))
+}
+
+/// `{x, y: _, z: _}` is `{x, *}` where the type has the fields' names.
+pub(super) fn ignored_fields(facts: &Facts<'_>, pattern: PatternId) -> Option<Finding> {
+    let tree = facts.tree();
+    let Pattern::Record { span, fields, .. } = tree[pattern] else {
+        return None;
+    };
+    let fields = &tree[fields];
+    let mut kept: Vec<_> = fields
+        .iter()
+        .filter(|field| !matches!(tree[field.pattern], Pattern::Wild(_)))
+        .map(|field| {
+            let end = tree[field.pattern].span();
+            field.name.0.through(end).text(facts.source).to_owned()
+        })
+        .collect();
+    let count = fields.len() - kept.len();
+    if count < 2 || !facts.is_declared(pattern) {
+        return None;
+    }
+    let text = if kept.is_empty() {
+        "_".to_owned()
+    } else {
+        kept.push("*".to_owned());
+        facts.laid_out(span, "{", &kept, "}")
+    };
+    Some(Finding {
+        span,
+        message: format!("this pattern ignores {count} fields by name"),
+        help: format!("write `{}` for them", if text == "_" { "_" } else { "*" }),
+        fix: Some(vec![Edit { span, text }]),
+    })
 }
