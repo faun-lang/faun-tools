@@ -1,0 +1,151 @@
+# The blank lines between the definitions of a file or of a type.
+
+import tokens {Gap.*, tokenize}
+import structure {Piece, Role.*, Place.*, structure}
+
+export {spaced}
+
+# A line of a file or a type, whose first token is at `at`.
+Item = {at: Nat, name: List(U8), sort: Sort}
+
+Sort : [
+  # A `package`, `import` or `export`.
+  Header,
+  Example,
+  Type,
+  # `name : type`, before a definition or without one.
+  Signature,
+  # `name(…) -> …` or `name(…) if …`.
+  Clause,
+  # `name = …`.
+  Value,
+  # Any of the three, before what follows the name is read.
+  Named,
+].(
+  equals : (Sort, Sort) -> Bool
+)
+
+# The definition or other lines before one: `defines` is whether they define
+# something with a signature or parameters, and `tested` whether examples follow.
+Before = {name: List(U8), sort: Sort, defines: Bool, tested: Bool}
+
+# Returns the pieces with one blank line above each definition, and the comment that
+# touches it, and below it, and between a file's first comment, its header and the
+# rest.
+#
+# Others stay as they are, such as those between signatures without a definition or
+# values without a signature. So do those above an `expect`, since one parts it from
+# the examples of a definition.
+spaced : List(Piece) -> List(Piece)
+spaced(pieces) -> (
+  pieces = groups(pieces).fold(pieces, |pieces, items|
+    parted(pieces, items, Error(None))
+  )
+  first = pieces.find_index(|piece| piece.role != Note).ok_or(0)
+  if pieces.get(first) is Ok({role: Keyword, text, *})
+    & !is_example(text)
+    & first > 0 then pieces.update(first, |piece| {gap: BlankLine, *piece})
+  else pieces
+)
+expect lines("a : Nat\na = 1\nf(x) -> x\nf(0) -> 1\nexpect f(0) == 1\n# b\nb = 2")
+  == Ok(["f", "# b"])
+expect lines("a = 1\nb = 2\nc : Nat\nd : Nat\nexpect a == 1") == Ok([])
+expect lines("# a\nimport a\nimport b\n# c\nexpect a\nT : A.(\n  b : A\n  c() -> 1\n)")
+  == Ok(["import", "# c", "T", "c"])
+
+# The tokens and comments that have a blank line above them.
+lines : Str -> Result(List(Str), _)
+lines(source) -> Ok(
+  spaced(structure(tokenize(source.to_utf8())?)?)
+    .keep_if(|piece| piece.gap == BlankLine)
+    .map(|piece| Str.from_utf8(piece.text).ok_or("")),
+)
+
+# The lines of the file and of each type, in order.
+groups : List(Piece) -> List(List(Item))
+groups(pieces) -> (
+  start = {open: [[]], done: []}
+  {open, done} = pieces.with_index().fold(start, grouped)
+  done.concat(open)
+)
+
+grouped : ({open: List(List(Item)), done: List(List(Item))}, (Nat, Piece)) ->
+  {open: List(List(Item)), done: List(List(Item))}
+grouped({open, done}, (at, {role, place, text, *})) -> (
+  last = open.size() - 1
+  # What a line that begins with a name is, its next token but for brackets says.
+  open =
+    if place == Definition then open.update(last, |items|
+      items.append({at, name: text, sort: sort_of(role, text)})
+    )
+    if role is (Defines(_) | Label(_) | ChoiceGuard(_)) then
+      open.update(last, |items| items.update(items.size() - 1, |item| read(item, role)))
+    else open
+  if role is Open(_) then {open: open.append([]), done}
+  if role is Closing(_) then
+    {open: open.keep(last), done: done.append(open.get(last).ok_or([]))}
+  else {open, done}
+)
+
+sort_of : (Role, List(U8)) -> Sort
+sort_of(role, text) ->
+  if role != Keyword then (if text is ['A'..'Z', *_] then Type else Named)
+  if is_example(text) then Example
+  else Header
+
+is_example : List(U8) -> Bool
+is_example(text) -> text == "expect".to_utf8()
+
+# The line with the sort that its first `:`, `=`, `->` or `if` gives it.
+read : (Item, Role) -> Item
+read(item, _) if item.sort != Named then item
+read(item, Label(_)) -> {sort: Signature, *item}
+read(item, Defines({arrow: False})) -> {sort: Value, *item}
+read(item, _) -> {sort: Clause, *item}
+
+# The pieces with the blank lines above some items, given what stands before those.
+parted : (List(Piece), List(Item), Result(Before, [None])) -> List(Piece)
+parted(pieces, [], _) -> pieces
+parted(pieces, [item, *rest], before) -> (
+  {name, sort, *} = item
+  # What has examples is what is before them.
+  if sort == Example & before is Ok(above) & above.sort != Header return
+    parted(pieces, rest, Ok({tested: True, *above}))
+  goes_on = before is Ok(above)
+    & above.name == name
+    & !above.tested
+    & (sort == Clause | sort == Value)
+  defines = sort == Type | sort == Clause | (sort == Signature & is_defined(name, rest))
+  is_apart = before is Ok(above)
+    & sort != Header
+    & (defines | above.defines | above.sort == Header)
+  parted(
+    if is_apart & !goes_on then with_blank(pieces, item.at) else pieces,
+    rest,
+    Ok({
+      name,
+      sort,
+      defines: if goes_on then before.map(.defines).ok_or(defines) else defines,
+      tested: False,
+    }),
+  )
+)
+
+is_defined : (List(U8), List(Item)) -> Bool
+is_defined(name, rest) ->
+  rest is [next, *_] & next.name == name & (next.sort == Clause | next.sort == Value)
+
+# The pieces with a blank line above a token, or above the comments that touch it. A
+# comment that says where the layout is as it is written touches neither side.
+with_blank : (List(Piece), Nat) -> List(Piece)
+with_blank(pieces, at) -> (
+  above = pieces.get(at - 1)
+  gap = pieces.get(at).map(.gap)
+  if gap == Ok(BlankLine) | above.map(is_marker) == Ok(True) return pieces
+  if above is Ok({role: Note, gap: LineBreak | BlankLine, *}) return
+    with_blank(pieces, at - 1)
+  pieces.update(at, |piece| {gap: BlankLine, *piece})
+)
+
+is_marker : Piece -> Bool
+is_marker({role, text, *}) -> role == Note & text.keep(8) == "# fmt: o".to_utf8()

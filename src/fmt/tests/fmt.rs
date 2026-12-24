@@ -319,6 +319,41 @@ fn only_numbers_and_characters_fill_lines() {
 }
 
 #[test]
+fn a_blank_line_is_above_each_definition() {
+    for (source, expected) in [
+        // Above the comment that touches it. Its examples stay with it.
+        (
+            "f : A\nf(0) -> 1\nf(a) -> a\nexpect f(0) == 1\n# g\ng(a) -> a\n\n\nh = 1",
+            "f : A\nf(0) -> 1\nf(a) -> a\nexpect f(0) == 1\n\n# g\ng(a) -> a\n\nh = 1\n",
+        ),
+        // One above an example has a meaning, so it is as it was.
+        (
+            "f(a) -> a\n\nexpect f(1) == 1\n# b\nexpect f(2) == 2",
+            "f(a) -> a\n\nexpect f(1) == 1\n# b\nexpect f(2) == 2\n",
+        ),
+        // Signatures alone, and values without one, may stand together.
+        ("f : A\ng : A\n\n\nh : A", "f : A\ng : A\n\nh : A\n"),
+        (
+            "a = 1\nb = 2\nc : A\nc = 3",
+            "a = 1\nb = 2\n\nc : A\nc = 3\n",
+        ),
+        // The methods of a type, and what a block contains.
+        (
+            "T : A.(\n\nf : A\nf(0) -> 1\ng(b) -> (a = 1 b = 2 a)\n)",
+            "T : A.(\n  f : A\n  f(0) -> 1\n\n  g(b) -> (\n    a = 1\n    b = 2\n    a\n  )\n)\n",
+        ),
+        // Between a file's first comment, its header and the rest.
+        (
+            "# a\nimport b {c}\nimport d {e}\nexpect c",
+            "# a\n\nimport b {c}\nimport d {e}\n\nexpect c\n",
+        ),
+        ("# a\nf(b) -> 1", "# a\nf(b) -> 1\n"),
+    ] {
+        assert_eq!(formatted(source), expected, "{source:?}");
+    }
+}
+
+#[test]
 fn a_part_that_is_off_stays_as_it_is() {
     let table = "\n t  =  [ 1,2,\r\n\t 3 ]  \n\n  ";
     let source = format!("a=1\n# fmt: off{table}\n# fmt: on\nb=[2,\n3]");

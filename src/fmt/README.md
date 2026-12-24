@@ -23,7 +23,15 @@ layout however it was typed. These are kept:
 - the statements of a block, one to a line;
 - a comma before a closing bracket, as in `[a, b,]`, which keeps the elements apart
   though they would fit;
-- a blank line between statements, or between definitions. More than one is one.
+- a blank line between statements, or between definitions where the rule below does
+  not decide. More than one is one.
+
+**One blank line is above each definition,** in a file and in a type, over the comment
+that touches it. A definition is its signature, its clauses and the examples after
+it. Signatures without a definition and values without a signature may stand
+together, as may imports. A blank line above an `expect` is yours, since it ends the
+examples that the documentation shows. One is between a file's first comment, its
+imports and exports, and the rest.
 
 **A comment** on its own line has the indentation of the line below it. One after code
 stands two spaces from it. A comment has no part in how wide its line is.
@@ -120,7 +128,8 @@ A string, and a line with none of these, stays as wide as it is.
 ## How it works
 
 The layout is decided by a Faun program, in [`faun`](faun). `tokens` splits the
-source, `structure` finds what each token is for, `measure` finds how far the text after each token reaches
+source, `structure` finds what each token is for, `spacing` puts the blank lines
+between definitions, `measure` finds how far the text after each token reaches
 before it may break, and `layout` writes them with the space between. Each is a walk
 or two over a list. There is no syntax tree: in Faun's grammar the token before and the
 bracket around say what a token does. So a file nests as deeply as it likes, and
