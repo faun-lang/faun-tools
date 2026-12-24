@@ -483,8 +483,7 @@ impl Workspace {
 
     pub(crate) fn resolve(&mut self, root: &Path, open: OpenFiles) -> Result<Packages, Diagnostic> {
         let packages = resolve_open(root, &mut *self.options.fetch, open)?;
-        let urls = packages.tree.iter();
-        let roots = urls.filter_map(|used| packages.root(&used.written)?.parent());
+        let roots = packages.downloaded_roots().filter_map(Path::parent);
         self.downloaded.extend(roots.map(paths::canonical));
         Ok(packages)
     }
