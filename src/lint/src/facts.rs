@@ -268,6 +268,14 @@ impl<'a> Facts<'a> {
         before.rsplit_once('\n').map_or(before, |(_, line)| line)
     }
 
+    /// What the line of `at` has before it and after it.
+    pub(crate) fn line(&self, at: Span) -> (&'a str, &'a str) {
+        let before = self.before(at);
+        let start = self.source_before(at).len() + at.text(self.source).len();
+        let after = self.source[start..].split('\n').next();
+        (before, after.unwrap_or_default())
+    }
+
     /// `parts` in brackets in the place of `expr`, on one line if they fit.
     pub(crate) fn laid_out(
         &self,

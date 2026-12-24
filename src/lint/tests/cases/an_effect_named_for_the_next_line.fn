@@ -1,0 +1,64 @@
+export {described!, doubled!, first!, later!, pure, spaced!, squared!, within!}
+
+first! : (Nat => Result(Nat, Str), Nat) => Nat
+first!(ask!, n) -> (
+  answer = ask!(n)
+  answer is (
+    Ok(found) then found
+    Error(_) then 0
+  )
+)
+
+doubled! : (Nat => Result(Nat, Str), Nat) => Result(Nat, Str)
+doubled!(ask!, n) -> (
+  asked = ask!(n)
+  found = asked?
+  reply = ask!(found)
+  reply = reply.ok_or(1)
+  found = reply + found
+  more = ask!(found)
+  more is Ok(last) else return Error("none")
+  Ok(reply + last)
+)
+
+squared! : (Nat => Nat, Nat) => Nat
+squared!(ask!, n) -> (
+  answer = ask!(n)
+  answer = answer + 1
+  answer * answer
+)
+
+# These read the name later, inside another call, twice, or after a comment,
+# or name a value that no effect gave.
+later! : (Nat => Nat, Nat) => Nat
+later!(ask!, n) -> (
+  answer = ask!(n)
+  other = ask!(n + 1)
+  answer + other
+)
+
+within! : (Nat => Nat, Nat) => Str
+within!(ask!, n) -> (
+  answer = ask!(n)
+  describe(answer)
+)
+describe(n) -> "it is ${n}"
+
+described! : (Nat => Nat, Nat) => Str
+described!(ask!, n) -> (
+  answer = ask!(n)
+  answer.inspect().concat(" of ${answer}")
+)
+
+spaced! : (Nat => Nat, Nat) => Nat
+spaced!(ask!, n) -> (
+  answer = ask!(n)
+  # The answer counts from zero.
+  answer + 1
+)
+
+pure : List(Nat) -> Nat
+pure(xs) -> (
+  largest = xs.max()
+  largest.ok_or(0)
+)

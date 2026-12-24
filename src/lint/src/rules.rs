@@ -3,6 +3,7 @@
 mod booleans;
 mod branches;
 mod callbacks;
+mod effects;
 mod library;
 mod names;
 mod needless;
@@ -37,6 +38,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("passed_error", results::passed_error),
     ("block_of_one_if", branches::block_of_one_if),
     ("early_return", branches::early_return),
+    ("named_effect", effects::named_effect),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
     ("spliced_text", strings::spliced_text),
