@@ -48,6 +48,26 @@ fn slice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
 /// `if a > b then a - b else b - a` is `a.distance(b)`, as is
 /// `(a - b) + (b - a)` on a `Nat`, whose difference stops at zero.
 fn distance(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let (a, b) = apart(facts, expr)?;
+    // The distance of two `Int`s is a `Nat`.
+    let ty = facts.ty(expr)?;
+    let is_int = matches!(ty.view(), View::Named(name, _) if facts.standard(name) == Some("Int"));
+    if !facts.is_integer(ty)
+        || is_int
+        || facts.has_effect(expr)
+        || facts.is_inside(expr, "distance")
+        || matches!(facts.bare(a), ExprKind::Number(_))
+    {
+        return None;
+    }
+    let receiver = facts.at_least(a, Level::Postfix);
+    let text = format!("{receiver}.distance({})", facts.text(b));
+    let message = "this is how far apart two numbers are".to_owned();
+    Some(facts.replaced(expr, message, text, Level::Postfix))
+}
+
+/// The two numbers whose difference `expr` takes in either order.
+fn apart(facts: &Facts<'_>, expr: ExprId) -> Option<(ExprId, ExprId)> {
     let difference = |expr| match facts.bare(expr) {
         ExprKind::Binary {
             op: BinaryOp::Subtract,
@@ -56,52 +76,33 @@ fn distance(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         } => Some((left, right)),
         _ => None,
     };
-    let same = |a, b| facts.text(a) == facts.text(b);
-    let (a, b) = match facts.kind(expr) {
+    let is_swapped = |(a, b), (c, d)| {
+        let same = |a, b| facts.text(a) == facts.text(b);
+        same(a, d) && same(b, c)
+    };
+    match facts.kind(expr) {
         ExprKind::If { condition, yes, no } => {
             let ExprKind::Binary { op, left, right } = facts.bare(condition) else {
                 return None;
             };
-            let (more, less) = match op {
-                BinaryOp::Greater | BinaryOp::GreaterEqual => (left, right),
-                BinaryOp::Less | BinaryOp::LessEqual => (right, left),
+            let (yes, no) = (difference(yes)?, difference(no)?);
+            let less = match op {
+                BinaryOp::Greater | BinaryOp::GreaterEqual => no,
+                BinaryOp::Less | BinaryOp::LessEqual => yes,
                 _ => return None,
             };
-            let (first, second) = difference(yes)?;
-            if !same(first, more) || !same(second, less) {
-                return None;
-            }
-            let (first, second) = difference(no)?;
-            (same(first, less) && same(second, more)).then_some((left, right))?
+            (is_swapped(yes, no) && is_swapped(less, (left, right))).then_some((left, right))
         }
         ExprKind::Binary {
             op: BinaryOp::Add,
             left,
             right,
         } if facts.is_natural(expr) => {
-            let ((a, b), (back, from)) = (difference(left)?, difference(right)?);
-            (same(a, from) && same(b, back)).then_some((a, b))?
+            let (one, other) = (difference(left)?, difference(right)?);
+            is_swapped(one, other).then_some(one)
         }
-        _ => return None,
-    };
-    // The distance of two `Int`s is a `Nat`.
-    let ty = facts.ty(expr)?;
-    let is_int = matches!(ty.view(), View::Named(name, _) if facts.standard(name) == Some("Int"));
-    if !facts.is_integer(ty)
-        || is_int
-        || facts.has_effect(expr)
-        || facts.function("distance").is_some()
-        || matches!(facts.bare(a), ExprKind::Number(_))
-    {
-        return None;
+        _ => None,
     }
-    let text = format!(
-        "{}.distance({})",
-        facts.at_least(a, Level::Postfix),
-        facts.text(b)
-    );
-    let message = "this is how far apart two numbers are".to_owned();
-    Some(facts.replaced(expr, message, text, Level::Postfix))
 }
 
 pub(super) struct Call {
