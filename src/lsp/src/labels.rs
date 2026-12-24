@@ -13,7 +13,7 @@ use faun_frontend::ast::Module;
 use faun_frontend::modules::LoadedModule;
 use faun_frontend::survey::{Label, LabelSurvey};
 use faun_syntax::Span;
-use faun_syntax::ast::{DataRepresentation, Item, Type, TypeId};
+use faun_syntax::ast::{DataRepresentation, Item, Tree, Type, TypeId};
 
 use crate::analysis::Within;
 use crate::text::{bounds, contains};
@@ -84,6 +84,48 @@ impl Labels {
         };
         listed.next().is_none().then_some(at)
     }
+
+    /// The field or tag that a type's declaration lists at `listed`, with the
+    /// types that it writes there.
+    pub(crate) fn written(&self, listed: Within<Span>) -> Option<String> {
+        let syntax = &self.survey.module(listed.module).syntax;
+        let source = self.survey.source(listed.module).text();
+        declared_types(syntax).find_map(|ty| written_in(&syntax.tree, ty, listed.at, source))
+    }
+}
+
+fn written_in(tree: &Tree, ty: TypeId, label: Span, source: &str) -> Option<String> {
+    let text = |ty: TypeId| tree[ty].span().text(source);
+    let within = match tree[ty] {
+        Type::Named { arguments, .. } => tree[arguments].to_vec(),
+        Type::Tuple { members, .. } => tree[members].to_vec(),
+        Type::Function {
+            parameters, result, ..
+        } => [&tree[parameters], &[result]].concat(),
+        Type::Record { fields, .. } => {
+            let fields = &tree[fields];
+            if let Some(field) = fields.iter().find(|field| field.name.0 == label) {
+                return Some(format!("{} : {}", label.text(source), text(field.ty)));
+            }
+            fields.iter().map(|field| field.ty).collect()
+        }
+        Type::Variants { constructors, .. } => {
+            let tags = &tree[constructors];
+            if let Some(tag) = tags.iter().find(|tag| tag.name.0 == label) {
+                let types: Vec<_> = tree[tag.fields].iter().map(|&ty| text(ty)).collect();
+                let name = label.text(source);
+                return Some(match types.as_slice() {
+                    [] => name.to_owned(),
+                    types => format!("{name}({})", types.join(", ")),
+                });
+            }
+            let types = tags.iter().flat_map(|tag| &tree[tag.fields]);
+            types.copied().collect()
+        }
+        Type::Hole { .. } => return None,
+    };
+    let mut within = within.into_iter();
+    within.find_map(|ty| written_in(tree, ty, label, source))
 }
 
 fn declared_types(syntax: &Module) -> impl Iterator<Item = TypeId> {

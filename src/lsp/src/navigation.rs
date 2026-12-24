@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::analysis::{Analysis, Within};
 use crate::brackets::is_in_name;
+use crate::labels::Labels;
 use crate::sharing::Target;
 use crate::workspace::Workspace;
 
@@ -23,7 +24,10 @@ pub(crate) fn definition(workspace: &mut Workspace, path: &Path, offset: usize) 
     if let Some(found) = name_definition(opened.analysis, opened.module, offset) {
         return opened.location(found);
     }
-    label_definition(workspace, path, offset)
+    let (labels, found) = label(workspace, path, offset)?;
+    let Within { module, at } = found.listed;
+    let mut shown = workspace.label_locations(&labels, module, [at]);
+    shown.pop()
 }
 
 /// Where the name at `offset` is declared.
@@ -35,8 +39,19 @@ fn name_definition(analysis: &Analysis, module: ModuleId, offset: usize) -> Opti
     }
 }
 
-/// Where a type's declaration lists the field or tag at `offset`.
-fn label_definition(workspace: &mut Workspace, path: &Path, offset: usize) -> Option<Value> {
+/// A field or tag that is under the cursor.
+pub(crate) struct Labelled {
+    pub(crate) at: Span,
+    /// Where a type's declaration lists it.
+    pub(crate) listed: Within<Span>,
+}
+
+/// The field or tag at `offset`, if a type's declaration lists it.
+pub(crate) fn label(
+    workspace: &mut Workspace,
+    path: &Path,
+    offset: usize,
+) -> Option<(Rc<Labels>, Labelled)> {
     let opened = workspace.opened(path)?;
     let (analysis, module) = (Rc::clone(opened.analysis), opened.module);
     if let Some(found) = analysis.use_at(module, offset) {
@@ -51,10 +66,9 @@ fn label_definition(workspace: &mut Workspace, path: &Path, offset: usize) -> Op
         }
     }
     let labels = workspace.labels(path)?;
-    let (label, _) = labels.at(module, offset)?;
-    let Within { module, at } = labels.listed(label)?;
-    let mut shown = workspace.label_locations(&labels, module, [at]);
-    shown.pop()
+    let (label, at) = labels.at(module, offset)?;
+    let listed = labels.listed(label)?;
+    Some((labels, Labelled { at, listed }))
 }
 
 /// Where the declared type `owner` lists its field `name`. The type of a plain

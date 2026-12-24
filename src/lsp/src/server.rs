@@ -277,6 +277,7 @@ impl<W: Write> Server<W> {
                 let found = rename::prepare(workspace, path, cursor?);
                 return Some(found.map_err(rejected));
             }
+            "textDocument/hover" => self.hover(path, &parameters["position"]),
             "textDocument/definition" | "textDocument/declaration" => {
                 let opened = workspace.opened(path)?;
                 let offset = opened.offset(&parameters["position"])?;
@@ -298,6 +299,11 @@ impl<W: Write> Server<W> {
             _ => return None,
         };
         Some(Ok(found.unwrap_or_default()))
+    }
+
+    fn hover(&mut self, path: &Path, position: &Value) -> Option<Value> {
+        let offset = self.workspace.opened(path)?.offset(position)?;
+        hover::hover(&mut self.workspace, path, offset)
     }
 
     fn reply_from_survey(&mut self, method: &str, path: &Path, parameters: &Value) -> Reply {
@@ -376,7 +382,6 @@ fn reply_at(opened: &Opened<'_>, method: &str, offset: usize) -> Result<Option<V
         analysis, module, ..
     } = *opened;
     Ok(match method {
-        "textDocument/hover" => hover::hover(opened, offset),
         "textDocument/typeDefinition" => {
             let found = navigation::type_definition(analysis, module, offset);
             found.and_then(|at| opened.location(at))

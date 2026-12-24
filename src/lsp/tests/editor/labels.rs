@@ -305,3 +305,23 @@ fn a_label_is_followed_to_the_one_type_that_lists_it() {
     let found = client.at("definition", "lib.fn", at(text, "x: it", 0));
     assert_eq!(found, Value::Null);
 }
+
+#[test]
+fn hover_shows_a_label_as_its_type_lists_it() {
+    let mut client = Client::new();
+    client.write(PARSING, PATTERNS);
+    client.write(READING, READER);
+    client.open(READING, READER);
+    client.open(PARSING, PATTERNS);
+    let mut hover = |name, text, code| client.hover(name, at(text, code, 0));
+    let problem = "```faun\nproblem : Problem\n```";
+    assert_eq!(hover(READING, READER, "problem: Empty"), problem);
+    assert_eq!(hover(PARSING, PATTERNS, "problem: Empty}"), problem);
+    assert_eq!(hover(PARSING, PATTERNS, "problem: Problem"), problem);
+    let bad = "```faun\nBad({at: Nat, problem: Problem})\n```";
+    assert_eq!(hover(READING, READER, "Bad({problem"), bad);
+    assert_eq!(hover(READING, READER, "Empty, *"), "```faun\nEmpty\n```");
+    // No declared type lists this one.
+    let located = hover(PARSING, PATTERNS, "Bad(0)");
+    assert_eq!(located, "```faun\n[Bad(Nat), Good]\n```");
+}
