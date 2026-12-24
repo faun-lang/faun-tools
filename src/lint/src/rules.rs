@@ -34,6 +34,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("boolean_choice", booleans::boolean_choice),
     ("named_operator", booleans::named_operator),
     ("literal_alternatives", tests::literal_alternatives),
+    ("range_test", tests::range_test),
     ("needless_lambda", callbacks::needless_lambda),
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),

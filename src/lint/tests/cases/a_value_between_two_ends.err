@@ -1,0 +1,26 @@
+lint: these tests ask whether `c` is in a range
+ --> a_value_between_two_ends.fn:4:16
+  |
+4 | is_digit(c) -> c >= '0' & c <= '9'
+  |                ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `c is '0'..'9'`
+
+lint: these tests ask whether `n` is in a range
+ --> a_value_between_two_ends.fn:8:6
+  |
+8 |   if 1 <= n & n <= 99 & n % 2 == 0 then "some"
+  |      ^^^^^^^^^^^^^^^^
+  |
+  = help: write `n is 1..99`
+
+lint: these tests ask whether `degrees` is in a range
+  --> a_value_between_two_ends.fn:12:29
+   |
+12 | cold(dry, degrees) -> dry & degrees <= -1 & degrees >= -40
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `degrees is -40..-1`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all

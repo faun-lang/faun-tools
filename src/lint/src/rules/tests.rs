@@ -35,6 +35,60 @@ fn run(facts: &Facts<'_>, compared: &[Option<(ExprId, ExprId)>]) -> usize {
         .count()
 }
 
+/// `n >= 32 & n <= 64` is `n is 32..64`.
+pub(super) fn range_test(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let tests = chain(facts, expr, BinaryOp::And)?;
+    tests.windows(2).find_map(|pair| {
+        let [first, second] = [pair[0], pair[1]].map(|test| bound(facts, test));
+        let (first, second) = (first?, second?);
+        let (low, high) = match (first.side, second.side) {
+            (Side::Low, Side::High) => (first, second),
+            (Side::High, Side::Low) => (second, first),
+            _ => return None,
+        };
+        let value = facts.text(low.value);
+        let [from, to] = [low, high].map(|bound| facts.text(bound.literal));
+        let is_empty =
+            matches!((from.parse::<u64>(), to.parse::<u64>()), (Ok(from), Ok(to)) if from > to);
+        (value == facts.text(high.value) && !is_empty).then(|| {
+            let span = facts.span(pair[0]).through(facts.span(pair[1]));
+            let message = format!("these tests ask whether `{value}` is in a range");
+            replaced(span, message, format!("{value} is {from}..{to}"))
+        })
+    })
+}
+
+#[derive(Clone, Copy)]
+struct Limit {
+    side: Side,
+    value: ExprId,
+    literal: ExprId,
+}
+
+#[derive(Clone, Copy)]
+enum Side {
+    Low,
+    High,
+}
+
+fn bound(facts: &Facts<'_>, test: ExprId) -> Option<Limit> {
+    let ExprKind::Binary { op, left, right } = facts.kind(test) else {
+        return None;
+    };
+    let (side, value, literal) = match op {
+        BinaryOp::GreaterEqual if is_literal(facts, right) => (Side::Low, left, right),
+        BinaryOp::LessEqual if is_literal(facts, right) => (Side::High, left, right),
+        BinaryOp::LessEqual => (Side::Low, right, left),
+        BinaryOp::GreaterEqual => (Side::High, right, left),
+        _ => return None,
+    };
+    (is_literal(facts, literal) && is_whole(facts, value)).then_some(Limit {
+        side,
+        value,
+        literal,
+    })
+}
+
 /// The value and the literal of `value == literal`.
 fn equal_to(facts: &Facts<'_>, test: ExprId) -> Option<(ExprId, ExprId)> {
     let ExprKind::Binary {

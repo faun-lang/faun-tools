@@ -1,0 +1,26 @@
+export {below, cold, exact, is_digit, narrow, percent, within}
+
+is_digit : U8 -> Bool
+is_digit(c) -> c >= '0' & c <= '9'
+
+percent : Nat -> Str
+percent(n)
+  if 1 <= n & n <= 99 & n % 2 == 0 then "some"
+  else "all or nothing"
+
+cold : (Bool, Int) -> Bool
+cold(dry, degrees) -> dry & degrees <= -1 & degrees >= -40
+
+# These leave an end out, compute it, compare two values, or have an order
+# that no pattern has.
+below : Nat -> Bool
+below(n) -> n >= 10 & n < 20
+
+within : (Nat, Nat) -> Bool
+within(n, end) -> n >= 1 & n <= end
+
+narrow : (Nat, Nat) -> Bool
+narrow(n, m) -> n >= 1 & m <= 9
+
+exact : F64 -> Bool
+exact(x) -> x >= 4.0 & x <= 8.0
