@@ -25,6 +25,7 @@ the formatter's.
 | `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
 | `named_effect`         | `r = read!(f)`, then a line `r is …`                  | `read!(f) is …`                   | the name says no more than the call    |
 | `unread_success`       | `Ok(0)`, where each caller writes `_ = check(x)?`     | `Ok({})`                          | the value looks as if it mattered      |
+| `same_definition`      | a function that another module also defines           | one of them, imported             | a change to one misses the other       |
 | `ignored_unit`         | `_ = check(order)?`                                   | `check(order)?`                   | there is nothing to ignore             |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `ignored_fields`       | `{x, y: _, z: _}` where the type is declared          | `{x, *}`                          | the type has the other names           |

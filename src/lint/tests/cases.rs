@@ -76,6 +76,39 @@ fn a_program_that_does_not_check_is_left_alone() {
 }
 
 #[test]
+fn a_function_in_two_modules_is_found_once() {
+    let package = Path::new(env!("CARGO_TARGET_TMPDIR")).join("two");
+    fs::create_dir_all(&package).unwrap();
+    // `doubled` is too short to tell, and `closed` answers otherwise.
+    let other = "export {area, closed, doubled}\n\n\
+        area : (Nat, Nat) -> Str\n\
+        area(width, height) -> if width == 0 then \"flat\" else \"${width * height + 1} tiles\"\n\n\
+        closed : (Nat, Nat) -> Str\n\
+        closed(from, to) -> if from == 0 then \"shut\" else \"${from * to + 2} hours\"\n\n\
+        doubled : Nat -> Nat\n\
+        doubled(n) -> n * 2\n";
+    let main = "import other {area, closed, doubled}\n\n\
+        export {shown}\n\n\
+        covered : (Nat, Nat) -> Str\n\
+        covered(a, b) -> if a == 0 then \"flat\" else \"${a * b + 1} tiles\"\n\n\
+        opened : (Nat, Nat) -> Str\n\
+        opened(from, to) -> if from == 0 then \"shut\" else \"${from * to + 1} hours\"\n\n\
+        twice : Nat -> Nat\n\
+        twice(n) -> n * 2\n\n\
+        shown : (Nat, Nat) -> List(Str)\n\
+        shown(a, b) -> [area(a, b), covered(a, b), closed(a, b), opened(a, twice(doubled(b)))]\n";
+    fs::write(package.join("other.fn"), other).unwrap();
+    fs::write(package.join("main.fn"), main).unwrap();
+    let said = String::from_utf8(lint(&package, &["main.fn"]).stderr).unwrap();
+    assert!(said.contains("another module"), "{said}");
+    assert!(
+        said.contains("`area`") && said.contains("`covered`"),
+        "{said}"
+    );
+    assert!(said.contains("the package has 1 lint"), "{said}");
+}
+
+#[test]
 fn misuse_has_a_status_of_its_own() {
     assert_eq!(lint(Path::new("."), &[]).status.code(), Some(2));
 }

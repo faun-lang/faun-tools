@@ -1,5 +1,6 @@
 //! Finds spellings and names that have a plainly better one.
 
+mod copies;
 mod facts;
 mod rules;
 
@@ -80,7 +81,7 @@ fn extent(fix: &Fix) -> Option<Span> {
 #[must_use]
 pub fn lint(checked: &CheckedProgram) -> Vec<Lint> {
     let typed = Typed::of(checked);
-    let mut lints = Vec::new();
+    let mut lints = copies::same_definition(checked);
     for &module in &checked.context.package {
         let source = checked.context.source(module);
         let Ok(file) = faun_syntax::parse_file(source.text()) else {
