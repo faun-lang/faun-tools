@@ -532,8 +532,7 @@ fn a_comment_or_a_break_fits_between_any_tokens() {
 
 #[test]
 fn deep_nesting_and_long_lines_are_formatted() {
-    // The parser refuses more than a thousand levels, and an operator is one.
-    let depth = 900;
+    let depth = usize::try_from(faun_syntax::DEEPEST).unwrap() - 1;
     let deep = format!("x = {}1{}", "(".repeat(depth), ")".repeat(depth));
     let long = format!("x = {}0\n", "1 + ".repeat(depth));
     let broken = format!("x = 1\n{}  + 0\n", "  + 1\n".repeat(depth - 1));

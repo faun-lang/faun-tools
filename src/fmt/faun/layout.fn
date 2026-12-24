@@ -204,25 +204,25 @@ hug : (Measured, Nat, Frame) -> Result(Frame, [Unheld])
 hug(token, column, frame) -> (
   is_whole = token.inside <= token.line_end
   token.hug is (
-    Block({opener, loosely}) if reaches(token, column, opener)
-      & !(loosely & fits_below(token, frame, token.end)) then Ok({held: opener, *frame})
-    Lambda({bars, body: Ok({opener, loosely})}) if reaches(token, column, opener)
-      & !(loosely & fits_below(token, frame, bars + 1)) then Ok({held: opener, *frame})
-    Lambda({bars, body}) if reaches(token, column, bars)
+    Block({opener, loosely}) if reaches(opener, token, column)
+      & !(loosely & fits_below(token.end, token, frame)) then Ok({held: opener, *frame})
+    Lambda({bars, body: Ok({opener, loosely})}) if reaches(opener, token, column)
+      & !(loosely & fits_below(bars + 1, token, frame)) then Ok({held: opener, *frame})
+    Lambda({bars, body}) if reaches(bars, token, column)
       & (is_whole | body.is_error())
       & token.inside >= bars + worth_breaking then Ok({bars, *frame})
     _ then Error(Unheld)
   )
 )
 
-# Whether the text up to a position fits on the line a bracket is on.
-reaches : (Measured, Nat, Nat) -> Bool
-reaches(token, column, end) ->
+# Whether the text from a token to `end` fits on the line at `column`.
+reaches : (Nat, Measured, Nat) -> Bool
+reaches(end, token, column) ->
   end <= token.line_end.min(token.apart) & column + end <= limit + token.start
 
-# Whether a bracket's contents after a position fit on a line of their own.
-fits_below : (Measured, Frame, Nat) -> Bool
-fits_below(token, frame, from) -> token.inside <= token.line_end.min(token.apart)
+# Whether what a bracket holds after `from` fits on a line of its own.
+fits_below : (Nat, Measured, Frame) -> Bool
+fits_below(from, token, frame) -> token.inside <= token.line_end.min(token.apart)
   & frame.contents + token.inside <= limit + from
 
 # The frame of a bracket whose contents have lines of their own: together on one if
@@ -256,7 +256,7 @@ decided(state, token) -> (
     | role is (ChoiceGuard(_) | ChoiceCase)
   frame = if begins then begun(state, frame, token) else frame
   if token.fixed then frame else (
-    weighed =
+    counted =
       if token.strength == 0 then frame
       else {
         operands: within(frame.operands, token.strength).append({
@@ -267,7 +267,7 @@ decided(state, token) -> (
         level: if token.strength >= frame.level then token.strength else frame.level,
         *frame,
       }
-    {level: loosest(token, column, weighed.level), *weighed}
+    {level: loosest(token, column, counted.level), *counted}
   )
 )
 

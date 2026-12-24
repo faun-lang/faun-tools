@@ -418,7 +418,7 @@ fn a_rename_that_changes_a_meaning_is_rejected() {
 
 f(x) -> (
   y = x + one
-  [x].map(|z| z + y).sum()
+  [x].map(|z| z + y)
 )
 
 h! : {} => {}

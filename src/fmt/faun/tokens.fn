@@ -160,8 +160,8 @@ scan(source, scanned) -> (
   scan(rest.drop(size), {
     tokens: scanned.kept is (
       Ok((kept, _)) if marks then (
-        lines = without_last_line(kept.text.keep(kept.text.size() - rest.size()))
-        scanned.tokens.append({text: lines, *kept}).append({gap: LineBreak, *token})
+        before = without_last_line(kept.text.keep(kept.text.size() - rest.size()))
+        scanned.tokens.append({text: before, *kept}).append({gap: LineBreak, *token})
       )
       Error(_) if !marks then scanned.tokens.append(token)
       _ then scanned.tokens

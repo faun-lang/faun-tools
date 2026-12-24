@@ -37,7 +37,7 @@ vim.lsp.enable("faun")
 
 **A package for another machine** needs that machine's host, as `faun check` does: `faun-lsp --target wasm32-wasi`.
 
-**A URL dependency** is never downloaded by the server, which would let any folder you open reach the network. Run `faun fetch PATH` once.
+**A URL dependency** is never downloaded by the server, which would let any folder you open reach the network. Run `faun check PATH` once.
 
 **The version of Faun** is the one the server was built with, standard library included, whatever `faun` is on the `PATH`. [A newer Faun](../../README.md#which-faun-they-understand) may accept code that the server reports as an error. `faun-lsp --version` prints it, and so does the server when an editor starts it.
 
