@@ -1,0 +1,45 @@
+export {asked!, grade, kept, measured, named, sized, toned}
+
+grade : Nat -> Str
+grade(score)
+  if score > 90 then "excellent"
+  if score > 70 then "good"
+  if score > 50 then "fair" else "poor"
+
+sized : List(Nat) -> Str
+sized(xs) -> if xs.size() > 9 then "long" else "short"
+
+named : Result(Nat, Str) -> Str
+named(found) -> found is (
+  Ok(0) then "nothing"
+  Ok(n)
+    if n < 10 then "few"
+    else "many"
+  Error(reason) if reason.is_empty() then "unknown" else reason
+)
+
+measured : (Nat, Nat) -> Nat
+measured(width, height) -> (
+  long = if width > height then width
+    else height
+  short = if width > height then height
+    if width == 0 then 1 else width
+  long * short
+)
+
+# These need their parentheses: an operand, a result with another below, and
+# an effect that a guard cannot perform.
+toned : (Bool, Bool) -> Nat
+toned(dark, bold)
+  if dark then (if bold then 1 else 2)
+  else (if bold then 3 else 4) + 1
+
+kept : Bool -> Result(Nat, Str)
+kept(strict) -> Ok((if strict then Error("strict") else Ok(1))? + 1)
+
+asked! : (Nat => Bool, Nat) => Nat
+asked!(ask!, n)
+  if n == 0 then 0
+  else (
+    if ask!(n) then n else asked!(ask!, n - 1)
+  )

@@ -19,6 +19,7 @@ the formatter's.
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
+| `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |

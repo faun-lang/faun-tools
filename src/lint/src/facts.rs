@@ -256,14 +256,15 @@ impl<'a> Facts<'a> {
         }
     }
 
+    pub(crate) fn source_before(&self, at: Span) -> &'a str {
+        let start = Span::default().start;
+        let end = at.start;
+        Span { start, end }.text(self.source)
+    }
+
     /// What the line of `at` has before it.
     pub(crate) fn before(&self, at: Span) -> &'a str {
-        let start = Span::new(0, 0).start;
-        let before = Span {
-            start,
-            end: at.start,
-        }
-        .text(self.source);
+        let before = self.source_before(at);
         before.rsplit_once('\n').map_or(before, |(_, line)| line)
     }
 

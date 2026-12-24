@@ -1,6 +1,7 @@
 //! Runs every rule over a module.
 
 mod booleans;
+mod branches;
 mod callbacks;
 mod library;
 mod names;
@@ -33,6 +34,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),
     ("passed_error", results::passed_error),
+    ("block_of_one_if", branches::block_of_one_if),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
     ("needless_splice", needless::needless_splice),

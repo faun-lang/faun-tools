@@ -1,0 +1,74 @@
+lint: these parentheses hold only an `if`
+ --> parentheses_around_an_if.fn:4:17
+  |
+4 | grade(score) -> (
+  |                 ^
+  |
+  = help: remove them
+
+lint: these parentheses hold only an `if`
+ --> parentheses_around_an_if.fn:6:8
+  |
+6 |   else (
+  |        ^
+  |
+  = help: write its conditions after the others: they are tried in order
+
+lint: these parentheses hold only an `if`
+ --> parentheses_around_an_if.fn:8:10
+  |
+8 |     else (
+  |          ^
+  |
+  = help: write its conditions after the others: they are tried in order
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:15:14
+   |
+15 | sized(xs) -> (if xs.size() > 9 then "long" else "short")
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: remove them
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:20:14
+   |
+20 |   Ok(n) then (
+   |              ^
+   |
+   = help: remove them
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:24:22
+   |
+24 |   Error(reason) then (if reason.is_empty() then "unknown" else reason)
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: remove them
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:29:10
+   |
+29 |   long = (
+   |          ^
+   |
+   = help: remove them
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:33:46
+   |
+33 |   short = if width > height then height else (if width == 0 then 1 else width)
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write its conditions after the others: they are tried in order
+
+lint: these parentheses hold only an `if`
+  --> parentheses_around_an_if.fn:48:20
+   |
+48 | asked!(ask!, n) -> (
+   |                    ^
+   |
+   = help: remove them
+
+error: the package has 9 lints
+  = help: pass `--fix` to fix all
