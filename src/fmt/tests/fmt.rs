@@ -162,7 +162,7 @@ const WIDE: &[(&str, &str)] = &[
     ("x = g(N, N, 12345,)", "x = g(\n  N,\n  N,\n  12345,\n)\n"),
     ("x = g(N, N, # b\n1)", "x = g(\n  N,\n  N,  # b\n  1,\n)\n"),
     ("x = g(N, N, [a, b])", "x = g(\n  N, N, [a, b]\n)\n"),
-    ("import m {N, N, N}", "import m {\n  N, N,\n  N,\n}\n"),
+    ("import m {N, N, N}", "import m {\n  N,\n  N,\n  N,\n}\n"),
     ("x = N == 1 & N == 2", "x = N == 1 &\n  N == 2\n"),
     (
         "x = N.b(1).c(2).d(N, 3)",
@@ -279,7 +279,7 @@ fn assert_layout(cases: &[(&str, &str)]) {
 }
 
 #[test]
-fn numbers_characters_and_listed_names_fill_lines() {
+fn only_numbers_and_characters_fill_lines() {
     let numbers = |ends: &str| format!("x = [{}'a', (1, 2){ends}]", "100, ".repeat(18));
     let filled = format!(
         "x = [\n  {},\n  100, 'a', (1, 2),\n]\n",
@@ -288,11 +288,8 @@ fn numbers_characters_and_listed_names_fill_lines() {
     assert_eq!(formatted(&numbers("")), filled);
     assert_eq!(formatted(&numbers(",")), filled);
     let names = format!("export {{{}a}}", "name, ".repeat(18));
-    let listed = format!(
-        "export {{\n  {},\n  name, name, name, name, a,\n}}\n",
-        ["name"; 14].join(", ")
-    );
-    assert_eq!(formatted(&names), listed);
+    let apart = format!("export {{\n{}  a,\n}}\n", "  name,\n".repeat(18));
+    assert_eq!(formatted(&names), apart);
 }
 
 #[test]
