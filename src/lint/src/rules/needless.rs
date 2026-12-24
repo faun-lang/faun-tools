@@ -65,7 +65,7 @@ pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
 
 fn spliced<'a>(facts: &Facts<'a>, value: ExprId) -> Option<&'a Expr> {
     match &facts.typed(value)?.kind {
-        TypedKind::Spliced(_, value) => Some(value),
+        TypedKind::Spliced { value, .. } => Some(value),
         _ => None,
     }
 }

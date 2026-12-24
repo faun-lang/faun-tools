@@ -95,7 +95,7 @@ fn write_own(function: Symbol, expr: &Expr, text: &mut String) -> std::fmt::Resu
         ExprKind::Lambda(patterns, _) => write!(text, "{patterns:?}"),
         ExprKind::Is(_, pattern) => write!(text, "{pattern:?}"),
         ExprKind::Method(target, parts) => write!(text, "{target:?}{}", parts.len()),
-        ExprKind::Connective(target, ..) | ExprKind::Spliced(target, _) => {
+        ExprKind::Connective(target, ..) | ExprKind::Spliced { target, .. } => {
             write!(text, "{target:?}")
         }
         ExprKind::Match(_, arms) => arms
