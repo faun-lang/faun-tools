@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 
 use bpaf::{Args, OptionParser, ParseFailure, Parser, long};
 use faun_frontend::diagnostic::Severity;
+use faun_frontend::highlight::highlight;
 use faun_frontend::{Diagnostic, Platform};
 
 static LOCK: &str = include_str!("../../../Cargo.lock");
@@ -114,7 +115,7 @@ pub fn report(diagnostic: &Diagnostic, kind: &str) {
     let mut stderr = io::stderr();
     let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
     let text = if stderr.is_terminal() && !no_color {
-        diagnostic.colored().to_string()
+        diagnostic.colored(highlight).to_string()
     } else {
         diagnostic.to_string()
     };

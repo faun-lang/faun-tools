@@ -51,7 +51,7 @@ fn misplaced_marker(file: &Source, line: usize) -> Diagnostic {
         .sum();
     let text = file.text()[before..].lines().next().unwrap_or_default();
     let start = before + text.len() - text.trim_start().len();
-    Diagnostic::new("`# fmt: off` and `# fmt: on` must be in the same brackets")
+    Diagnostic::new("`# fmt: off` and `# fmt: on` need to be in the same brackets")
         .at(file, Span::new(start, before + text.trim_end().len()))
         .help("put each on a line between two definitions or two elements")
 }

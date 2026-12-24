@@ -69,7 +69,7 @@ fn diagnostics_follow_the_text() {
     };
     assert_eq!(error["severity"], 1);
     let message = error["message"].as_str().unwrap();
-    assert!(message.contains("mismatched types"), "{message}");
+    assert!(message.contains("`f` returns the wrong type"), "{message}");
     assert!(message.contains("expected `Str`, found `Nat`"), "{message}");
     assert_eq!(covered(text, &error["range"]), "x");
 
@@ -124,18 +124,19 @@ fn an_error_is_reported_in_its_own_file() {
 #[test]
 fn an_error_in_the_standard_library_is_shown_where_it_comes_from() {
     let mut client = Client::new();
-    let refused = "src/cli/tests/refused/a_file_in_a_map_is_marked_where_it_is_put_there.fn";
+    let refused =
+        "src/cli/tests/refused/a_list_of_functions_is_rejected_at_the_call_that_reads_it.fn";
     let text = std::fs::read_to_string(faun().join(refused)).unwrap();
     client.open("main.fn", &text);
     let found = client.diagnostics("main.fn");
     let shown = covered(&text, &found[0]["range"]);
-    assert_eq!(shown, "Map.empty.insert(1, file)", "{found:?}");
+    assert_eq!(shown, "functions.map(|f| f(1))", "{found:?}");
     let related = &found[0]["relatedInformation"][0];
-    assert_eq!(related["message"], "used again here");
-    let name = "standard/map.fn";
+    assert_eq!(related["message"], "the function is used as a value here");
+    let name = "standard/list.fn";
     assert_eq!(related["location"]["uri"], client.uri(name));
     let standard = std::fs::read_to_string(client.folder.join(name)).unwrap();
-    assert_eq!(covered(&standard, &related["location"]["range"]), "slots");
+    assert_eq!(covered(&standard, &related["location"]["range"]), "head");
 }
 
 const LIBRARY: &str = "# Shapes, and how large they are.

@@ -383,7 +383,7 @@ fn a_part_that_is_off_ends_in_the_brackets_it_began_in() {
     ] {
         let error = faun_fmt::format(Path::new("a.fn"), source).unwrap_err();
         let said = error.to_string();
-        assert!(said.contains("must be in the same brackets"), "{said}");
+        assert!(said.contains("need to be in the same brackets"), "{said}");
         assert!(said.contains(&format!("a.fn:{line}:1")), "{said}");
     }
 }

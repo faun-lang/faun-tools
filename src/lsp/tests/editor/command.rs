@@ -10,7 +10,7 @@ fn serves_until_told_to_exit() {
     client.open("main.fn", "one : Nat\none = \"\"\n");
     let found = client.diagnostics("main.fn");
     let message = found[0]["message"].as_str().unwrap();
-    assert!(message.starts_with("mismatched types"), "{message}");
+    assert!(message.starts_with("`one` has the wrong type"), "{message}");
     client.replace("main.fn", "one : Nat\none = 1\n");
     assert!(client.diagnostics("main.fn").is_empty());
     client.shut_down();
