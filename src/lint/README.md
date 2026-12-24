@@ -20,6 +20,7 @@ the formatter's.
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
+| `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |

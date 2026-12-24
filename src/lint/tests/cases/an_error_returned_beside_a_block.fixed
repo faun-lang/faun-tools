@@ -1,0 +1,66 @@
+export {bounded, halves, opened, parsed, scaled, signed, tripled}
+
+halves : Str -> Result(Nat, _)
+halves(text) -> (
+  n = Nat.from_str(text)?
+  if n % 2 == 1 return Error(Odd)
+  if n == 0 return Error(Zero)
+  # A comment stays.
+  half = n / 2
+  other = half.max(1)
+  Ok(half * other)
+)
+
+opened : (List(Nat), Nat) -> Result(Nat, _)
+opened(doors, at) -> (
+  door = doors.get(at)
+  door is Ok(n) & n > 0 else return Error(Locked(at))
+  next = at + n
+  Ok(next)
+)
+
+scaled : List(Nat) -> Result(List(Nat), _)
+scaled(xs) -> xs.try_map(|x| (
+  y = x * 2
+  if y > 100 return Error(TooBig(y))
+  z = y + 1
+  Ok(z * z)
+))
+
+parsed : Result(Str, Str) -> Result(Nat, _)
+parsed(found) -> found is (
+  Ok(text) then (
+    text = text.trim()
+    if text.is_empty() return Error(Empty)
+    n = Nat.from_str(text)?
+    Ok(n + 1)
+  )
+  Error(_) then Ok(0)
+)
+
+# These are not a body's last line, have no block, or return no `Error`.
+tripled : Nat -> Result(Nat, _)
+tripled(n) -> (
+  m = if n > 9 then Error(TooBig(n)) else (
+    three = 3
+    Ok(n * three)
+  )
+  Ok(m? + 1)
+)
+
+signed : Nat -> Result(Nat, _)
+signed(n) -> (
+  m = n + 1
+  if m > 9 then Error(TooBig(m)) else Ok(m)
+)
+
+bounded : Nat -> Result(Nat, _)
+bounded(n) -> (
+  m = n + 1
+  if m > 9 then Ok(9)
+  if m > 7 then Error(Odd)
+  else (
+    k = m * 2
+    Ok(k)
+  )
+)

@@ -1,0 +1,34 @@
+lint: this `if` returns an `Error` or runs a block
+ --> an_error_returned_beside_a_block.fn:6:3
+  |
+6 |   if n % 2 == 1 then Error(Odd)
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: return the `Error` early, on a line of its own
+
+lint: this `if` returns an `Error` or runs a block
+  --> an_error_returned_beside_a_block.fn:19:3
+   |
+19 |   if door is Ok(n) & n > 0 then (
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: return the `Error` early, on a line of its own
+
+lint: this `if` returns an `Error` or runs a block
+  --> an_error_returned_beside_a_block.fn:28:3
+   |
+28 |   if y > 100 then Error(TooBig(y)) else (
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: return the `Error` early, on a line of its own
+
+lint: this `if` returns an `Error` or runs a block
+  --> an_error_returned_beside_a_block.fn:38:5
+   |
+38 |     if text.is_empty() then Error(Empty)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: return the `Error` early, on a line of its own
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

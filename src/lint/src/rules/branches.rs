@@ -1,4 +1,4 @@
-use faun_frontend::ast::{ExprId, ExprKind, Span};
+use faun_frontend::ast::{ExprId, ExprKind, Span, Statement};
 
 use super::Finding;
 use crate::Edit;
@@ -63,6 +63,76 @@ pub(super) fn block_of_one_if(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
         },
         fix: Some(vec![Edit { span: whole, text }]),
     })
+}
+
+/// `if bad then Error(E) else ( … )`, the last line of a body, is
+/// `if bad return Error(E)` and the block's lines after it.
+pub(super) fn early_return(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let ExprKind::If { condition, yes, no } = facts.kind(expr) else {
+        return None;
+    };
+    let line = facts.before(facts.span(expr));
+    let ends_body = facts.parent(expr).is_some_and(|parent| {
+        matches!(facts.kind(parent), ExprKind::Block(_)) && facts.returns(parent)
+    });
+    if !ends_body || !line.trim().is_empty() {
+        return None;
+    }
+    let (mut written, block) = if is_error(facts, no) {
+        let text = facts.text(condition);
+        let line = format!("{text} else return {}", facts.text(no));
+        (vec![line], yes)
+    } else {
+        returned_errors(facts, expr)?
+    };
+    written.push(lines_of(facts, block, line.len())?);
+    let text = written.join(&format!("\n{line}"));
+    if text.starts_with(['-', '=']) {
+        return None;
+    }
+    let span = facts.span(expr);
+    Some(Finding {
+        span,
+        message: "this `if` returns an `Error` or runs a block".to_owned(),
+        help: "return the `Error` early, on a line of its own".to_owned(),
+        fix: Some(vec![Edit { span, text }]),
+    })
+}
+
+/// The lines that return each `Error` of a choice between them and a block,
+/// and that block.
+fn returned_errors(facts: &Facts<'_>, mut choice: ExprId) -> Option<(Vec<String>, ExprId)> {
+    let mut lines = Vec::new();
+    while let ExprKind::If { condition, yes, no } = facts.kind(choice) {
+        if !is_error(facts, yes) {
+            return None;
+        }
+        lines.push(format!(
+            "if {} return {}",
+            facts.text(condition),
+            facts.text(yes)
+        ));
+        choice = no;
+    }
+    Some((lines, choice))
+}
+
+fn is_error(facts: &Facts<'_>, expr: ExprId) -> bool {
+    matches!(facts.kind(expr), ExprKind::Call(head, _) if facts.is_name(head, "Error"))
+}
+
+/// The lines of a block that binds a name, moved to `indent`.
+fn lines_of(facts: &Facts<'_>, block: ExprId, indent: usize) -> Option<String> {
+    let ExprKind::Block(lines) = facts.kind(block) else {
+        return None;
+    };
+    let binds = facts.tree()[lines]
+        .iter()
+        .any(|line| matches!(line, Statement::Binding { .. }));
+    let text = facts.text(block).strip_prefix('(')?.strip_suffix(')')?;
+    let text = text.trim_start_matches(' ').strip_prefix('\n')?.trim_end();
+    let depth = text.len() - text.trim_start().len();
+    binds.then(|| dedented(text.trim_start(), depth.saturating_sub(indent)))
 }
 
 /// Whether a condition of `choice` performs an effect, which a guard cannot.
