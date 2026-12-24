@@ -1,8 +1,9 @@
 use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Span, UnaryOp};
 
 use super::Finding;
+use super::collections::{ascii_class, scalar};
 use crate::Edit;
-use crate::facts::Facts;
+use crate::facts::{Facts, Level};
 
 /// `k == 0 | k == 4 | k == 9` is `k is (0 | 4 | 9)`.
 pub(super) fn literal_alternatives(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
@@ -53,9 +54,24 @@ pub(super) fn range_test(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         (value == facts.text(high.value) && !is_empty).then(|| {
             let span = facts.span(pair[0]).through(facts.span(pair[1]));
             let message = format!("these tests ask whether `{value}` is in a range");
-            replaced(span, message, format!("{value} is {from}..{to}"))
+            let text = class(facts, low, high).map_or_else(
+                || format!("{value} is {from}..{to}"),
+                |method| format!("{value}.{method}()"),
+            );
+            replaced(span, message, text)
         })
     })
+}
+
+/// The method of a `U8` that tests for the range.
+fn class(facts: &Facts<'_>, low: Limit, high: Limit) -> Option<&'static str> {
+    let is_byte = |ty| Facts::is_named(ty, facts.checked.context.prelude.u8_);
+    let value = |limit: Limit| match facts.kind(limit.literal) {
+        ExprKind::Number(numeral) => scalar(facts, numeral),
+        _ => None,
+    };
+    let is_called = facts.level(low.value) == Level::Postfix && is_byte(facts.ty(low.value)?);
+    ascii_class(value(low)?, value(high)?).filter(|_| is_called)
 }
 
 #[derive(Clone, Copy)]

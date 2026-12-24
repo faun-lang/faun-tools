@@ -4,6 +4,7 @@ mod booleans;
 mod branches;
 mod callbacks;
 mod chains;
+mod collections;
 mod effects;
 mod failures;
 mod library;

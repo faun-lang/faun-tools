@@ -47,7 +47,9 @@ the standard library, which has an `is_empty`, and on no other.
 `library_method` knows the chains, and the folds, that one method or two short
 ones write: `!xs.any(f)` for `xs.keep_if(f).is_empty()`, `xs.map2(ys, f)` for a
 `zip` and a `map` of each pair, `n.times(start, f)` for a fold over
-`List.range(n)` that ignores the index. It says nothing where the two differ,
+`List.range(n)` that ignores the index. It also knows a map built by a `fold`,
+a list built of one value, and a range of bytes with a name of its own, such as
+`is_ascii_digit`. It says nothing where the two differ,
 however alike they look.
 `xs.keep_if(p).first()` and `xs.find(p)` have different errors, so it needs an
 `ok_or` or a test that drops the error. Of equal keys, `sort_on(k).last()` is

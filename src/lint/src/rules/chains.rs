@@ -267,7 +267,7 @@ fn rewritten(
 }
 
 /// The parameter and the body of a lambda of one parameter.
-fn of_one(facts: &Facts<'_>, lambda: ExprId) -> Option<(PatternId, ExprId)> {
+pub(super) fn of_one(facts: &Facts<'_>, lambda: ExprId) -> Option<(PatternId, ExprId)> {
     let ExprKind::Lambda(parameters, body) = facts.kind(lambda) else {
         return None;
     };
