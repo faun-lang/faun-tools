@@ -104,21 +104,7 @@ fn tested_within(
     value: ExprId,
     arms: [&Arm; 2],
 ) -> Option<Finding> {
-    let result = |arm: &Arm| {
-        arm.results
-            .otherwise
-            .filter(|_| arm.results.guarded.is_empty())
-    };
-    let returns_false = |arm| facts.boolean(result(arm)?).map(|value| !value);
-    let [first, second] = arms;
-    let arm = if returns_false(second) == Some(true) {
-        first
-    } else if returns_false(first) == Some(true) && excludes(facts, first.pattern, second.pattern) {
-        second
-    } else {
-        return None;
-    };
-    let test = result(arm)?;
+    let (arm, test) = other_than_false(facts, arms)?;
     let is_plain = !facts.has_effect(test)
         && !facts.text(expr).contains('?')
         && facts.level(test) != Level::Whole
@@ -145,6 +131,26 @@ fn tested_within(
         format!("{left} is {pattern} & {right}"),
         Level::Connective,
     ))
+}
+
+/// The arm that returns more than `False`, and what it returns, where the
+/// other arm returns `False` for all else.
+fn other_than_false<'a>(facts: &Facts<'_>, arms: [&'a Arm; 2]) -> Option<(&'a Arm, ExprId)> {
+    let result = |arm: &Arm| {
+        arm.results
+            .otherwise
+            .filter(|_| arm.results.guarded.is_empty())
+    };
+    let returns_false = |arm| facts.boolean(result(arm)?).map(|value| !value);
+    let [first, second] = arms;
+    let arm = if returns_false(second) == Some(true) {
+        first
+    } else if returns_false(first) == Some(true) && excludes(facts, first.pattern, second.pattern) {
+        second
+    } else {
+        return None;
+    };
+    Some((arm, result(arm)?))
 }
 
 /// Whether nothing matches both of two patterns.

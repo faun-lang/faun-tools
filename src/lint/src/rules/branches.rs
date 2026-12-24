@@ -23,46 +23,49 @@ pub(super) fn block_of_one_if(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
         return None;
     }
     let begin = head.len() - word.len();
-    let is_broken = facts
-        .text(expr)
-        .trim_start_matches('(')
-        .starts_with(['\n', '\r']);
     let block = facts.text(inner);
-    let line = facts.before(facts.span(inner));
-    let depth = line.len() - line.trim_start().len();
+    let is_broken = facts.before(facts.span(inner)).trim().is_empty();
     let (start, text) = match word {
-        "else" => {
-            let line = facts.before(Span::new(begin, begin));
-            let mut indent = line.len() - line.trim_start().len();
-            if line.trim().is_empty() {
-                (begin, dedented(block, depth.saturating_sub(indent)))
-            } else {
-                if !line.trim_start().starts_with("if ") {
-                    indent += 2;
-                }
-                let block = dedented(block, depth.saturating_sub(indent));
-                let start = head[..begin].trim_end().len();
-                (start, format!("\n{}{block}", " ".repeat(indent)))
-            }
+        "else" => after_else(facts, inner, begin),
+        "->" | "then" if is_broken => {
+            let line = facts.before(facts.span(inner));
+            let start = head[..begin].trim_end().len();
+            (start, format!("\n{}{block}", indent(line)))
         }
-        "->" | "then" if is_broken => (
-            head[..begin].trim_end().len(),
-            format!("\n{}{block}", &line[..depth]),
-        ),
         "->" | "=" => (facts.source_before(span).len(), block.to_owned()),
         _ => (begin, block.to_owned()),
+    };
+    let help = match word {
+        "else" => "write its conditions after the others: they are tried in order",
+        _ => "remove them",
     };
     let whole = Span::new(start, start).through(span);
     Some(Finding {
         span,
         message: "these parentheses hold only an `if`".to_owned(),
-        help: if word == "else" {
-            "write its conditions after the others: they are tried in order".to_owned()
-        } else {
-            "remove them".to_owned()
-        },
+        help: help.to_owned(),
         fix: Some(vec![Edit { span: whole, text }]),
     })
+}
+
+/// Where the lines of `inner` go in place of the `else` at `begin`, and the
+/// lines.
+fn after_else(facts: &Facts<'_>, inner: ExprId, begin: usize) -> (usize, String) {
+    let depth = indent(facts.before(facts.span(inner))).len();
+    let line = facts.before(Span::new(begin, begin));
+    let margin = indent(line).len();
+    let block = |margin| dedented(facts.text(inner), depth.saturating_sub(margin));
+    if line.trim().is_empty() {
+        return (begin, block(margin));
+    }
+    let starts_if = line.trim_start().starts_with("if ");
+    let margin = if starts_if { margin } else { margin + 2 };
+    let start = facts.source[..begin].trim_end().len();
+    (start, format!("\n{}{}", " ".repeat(margin), block(margin)))
+}
+
+fn indent(line: &str) -> &str {
+    &line[..line.len() - line.trim_start().len()]
 }
 
 /// `if bad then Error(E) else ( … )`, the last line of a body, is
