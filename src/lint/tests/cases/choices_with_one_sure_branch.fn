@@ -1,0 +1,50 @@
+export {asks!, checked, counted, either, in_order, is_lit, is_open, negated, nested, parsed, ready, tall}
+
+is_lit : (Nat, List(Nat)) -> Bool
+is_lit(facing, others) -> if facing > 0 then !others.contains(facing) else False
+
+is_open : (Bool, Result(Nat, Str)) -> Bool
+is_open(forced, door) -> if forced then True else door is Ok(0)
+
+counted : Result(Nat, Str) -> Bool
+counted(found) -> if found is Ok(n) then n > 3 else False
+
+ready : (Bool, Bool, Bool) -> Bool
+ready(a, b, c) -> a & (if b & a then c else False)
+
+negated : (Bool, Bool) -> Bool
+negated(a, b) -> !(if a then b else False)
+
+# One of several choices, or one that needs parentheses inside.
+in_order : (Bool, Bool, Nat) -> Bool
+in_order(a, b, n) ->
+  if a then n > 3
+  if b then True
+  else n < 9
+
+either : (Bool, Bool, Bool) -> Bool
+either(a, b, c) -> if a & b then True else c
+
+nested : (Bool, Bool, Bool) -> Bool
+nested(a, b, c) -> if a | b then c else False
+
+# An effect is not skipped, `?` leaves early, and lines are clearer apart.
+asks! : (Bool, {} => Bool) => Bool
+asks!(sure, ask!) -> if sure then True else ask!({})
+
+parsed : (Bool, Str) -> Result(Bool, _)
+parsed(sure, text) -> Ok(if sure then True else Nat.from_str(text)? > 3)
+
+tall : (Bool, List(Nat)) -> Bool
+tall(sure, heights) ->
+  if sure then (
+    top = heights.max().ok_or(0)
+    top > 100
+  )
+  else False
+
+checked : (Bool, Bool) -> Bool
+checked(a, b) -> if a then False else b
+
+expect counted(Ok(4)) & !counted(Ok(2)) & !counted(Error("shut"))
+expect is_open(False, Ok(0)) & is_open(True, Ok(1)) & !is_open(False, Ok(1))

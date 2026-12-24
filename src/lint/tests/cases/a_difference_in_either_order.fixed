@@ -1,0 +1,43 @@
+export {apart, away, clamped, distance, drift, far, gap, larger, mixed, offset, spread, steps}
+
+apart : (Nat, Nat) -> Nat
+apart(a, b) -> a.distance(b)
+
+# One that the library also has.
+distance : (Nat, Nat) -> Nat
+distance(a, b) -> a.distance(b)
+
+gap : (U8, U8) -> U8
+gap(low, high) -> low.distance(high)
+
+steps : ({x: Nat, y: Nat}, {x: Nat, y: Nat}) -> Nat
+steps(p, q) -> p.x.distance(q.x) + p.y.distance(q.y)
+
+far : (Nat, Nat, Nat) -> Bool
+far(a, b, most) -> a.distance(b) > most
+
+# The distance of two `Int`s is a `Nat`, that of two floats has no method, and a
+# word's differences wrap. The rest are other numbers.
+drift : (Int, Int) -> Int
+drift(a, b) -> if a > b then a - b else b - a
+
+spread : (F64, F64) -> F64
+spread(a, b) -> if a > b then a - b else b - a
+
+away : (U8, U8) -> U8
+away(a, b) -> (a - b) + (b - a)
+
+larger : (U8, U8) -> U8
+larger(a, b) -> if a > b then b - a else a - b
+
+clamped : (Nat, Nat) -> Nat
+clamped(a, b) -> if a > b then a - b else 0
+
+offset : (Nat, Nat) -> Nat
+offset(a, b) -> if a > b then a - b else b - a + 1
+
+mixed : (Nat, Nat, Nat) -> Nat
+mixed(a, b, c) -> (a - b) + (c - a)
+
+expect apart(3, 5) == 2 & gap(9, 4) == 5 & far(1, 9, 6) & away(1, 3) == 0
+expect steps({x: 1, y: 5}, {x: 4, y: 3}) == 5

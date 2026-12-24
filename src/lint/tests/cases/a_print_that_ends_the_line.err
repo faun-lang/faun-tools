@@ -1,0 +1,34 @@
+lint: this `print!` ends the line itself
+ --> a_print_that_ends_the_line.fn:3:8
+  |
+3 |   host.print!("one\n")
+  |        ^^^^^^
+  |
+  = help: call `println!`, without the `\n`
+
+lint: this `print!` ends the line itself
+ --> a_print_that_ends_the_line.fn:4:8
+  |
+4 |   host.print!("hello, ${name}\n")
+  |        ^^^^^^
+  |
+  = help: call `println!`, without the `\n`
+
+lint: this `print!` ends the line itself
+ --> a_print_that_ends_the_line.fn:5:8
+  |
+5 |   host.print!("${name}\n")
+  |        ^^^^^^
+  |
+  = help: call `println!`, without the `\n`
+
+lint: this string only interpolates a `Str`
+  --> a_print_that_ends_the_line.fn:11:15
+   |
+11 |   host.print!("${name}")
+   |               ^^^^^^^^^
+   |
+   = help: write `name`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

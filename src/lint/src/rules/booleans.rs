@@ -1,6 +1,7 @@
 use faun_frontend::ast::{Arm, BinaryOp, ExprId, ExprKind, Pattern, PatternId, UnaryOp};
 
 use super::Finding;
+use super::operators::method_of_operator;
 use crate::facts::{Facts, Level};
 
 /// `!(a == b)` is `a != b`.
@@ -49,9 +50,12 @@ pub(super) fn boolean_comparison(facts: &Facts<'_>, expr: ExprId) -> Option<Find
 pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     match facts.kind(expr) {
         ExprKind::If { condition, yes, no } => {
-            let (yes, no) = (facts.boolean(yes)?, facts.boolean(no)?);
+            let (Some(yes), Some(no)) = (facts.boolean(yes), facts.boolean(no)) else {
+                return joined(facts, expr);
+            };
             let message = "this `if` returns what its condition is".to_owned();
-            (yes != no).then(|| facts.tested(expr, message, condition, yes))
+            let finding = facts.tested(expr, message, condition, yes);
+            (yes != no).then(|| after_others(facts, expr, finding))
         }
         ExprKind::Match(value, arms) => {
             let [first, second] = facts.tree()[arms] else {
@@ -62,6 +66,68 @@ pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         }
         _ => None,
     }
+}
+
+/// Whether `expr` is a further `if`, tried where the one before it fails.
+fn is_further(facts: &Facts<'_>, expr: ExprId) -> bool {
+    facts
+        .parent(expr)
+        .is_some_and(|parent| matches!(facts.kind(parent), ExprKind::If { no, .. } if no == expr))
+}
+
+/// What replaces a further `if` needs an `else`.
+fn after_others(facts: &Facts<'_>, expr: ExprId, finding: Finding) -> Finding {
+    if !is_further(facts, expr) {
+        return finding;
+    }
+    let mut edits = finding.fix.unwrap_or_default();
+    for edit in &mut edits {
+        edit.text.insert_str(0, "else ");
+    }
+    Finding {
+        help: edits
+            .first()
+            .map_or(finding.help, |edit| format!("write `{}`", edit.text)),
+        fix: Some(edits),
+        ..finding
+    }
+}
+
+/// `if test then other else False` is `test & other`, and
+/// `if test then True else other` is `test | other`.
+fn joined(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let ExprKind::If { condition, yes, no } = facts.kind(expr) else {
+        return None;
+    };
+    let (op, sign, right, word) = if facts.boolean(no) == Some(false) {
+        (BinaryOp::And, "&", yes, "False")
+    } else if facts.boolean(yes) == Some(true) {
+        (BinaryOp::Or, "|", no, "True")
+    } else {
+        return None;
+    };
+    // Beside `&` or `|`, only the same one needs no parentheses.
+    let is_plain = |side| {
+        !facts.has_effect(side)
+            && match facts.kind(side) {
+                ExprKind::Binary { op: found, .. } if Level::of(found) == Level::Connective => {
+                    found == op
+                }
+                _ => facts.level(side) != Level::Whole,
+            }
+    };
+    let text = format!("{} {sign} {}", facts.text(condition), facts.text(right));
+    if is_further(facts, expr)
+        || !is_plain(condition)
+        || !is_plain(right)
+        || text.contains('?')
+        || text.starts_with('-')
+        || !facts.fits(facts.span(expr), &text)
+    {
+        return None;
+    }
+    let message = format!("one branch of this `if` is only `{word}`");
+    Some(facts.replaced(expr, message, text, facts.joined_by(expr, op)))
 }
 
 /// `value is (pattern then True _ then False)` is `value is pattern`.
@@ -167,7 +233,9 @@ fn excludes(facts: &Facts<'_>, first: PatternId, second: PatternId) -> bool {
 /// `test.not()` is `!test`, `a.compare(b).lt()` is `a < b`, and
 /// `Nat.shift_left(1, n)` is `1 << n`.
 pub(super) fn named_operator(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
-    named_by_type(facts, expr).or_else(|| named_by_method(facts, expr))
+    named_by_type(facts, expr)
+        .or_else(|| named_by_method(facts, expr))
+        .or_else(|| method_of_operator(facts, expr))
 }
 
 const OPERATORS: &[(&str, &str, Level)] = &[

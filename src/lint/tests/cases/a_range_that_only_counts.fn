@@ -1,0 +1,43 @@
+export {after, both, cooled, doubled, evens, indexed, listed, settled, shared, skipped}
+
+doubled : (Nat, Nat) -> Nat
+doubled(n, start) -> List.range(n).fold(start, |total, _| total * 2)
+
+cooled : (Nat, Nat) -> Nat
+cooled(n, heat) -> List.range(2 * n + 1).fold(heat, |left, _| halved(left))
+
+halved : Nat -> Nat
+halved(heat) -> heat / 2
+
+settled : (Nat, Nat) -> Nat
+settled(n, start) ->
+  List.range(n)
+    .fold(start, |total, _| (
+      half = total / 2
+      half + 1
+    ))
+
+both : Nat -> Nat
+both(n) -> (
+  (a, _) = List.range(n).fold((0, 1), |(a, b), _| (b, a + b))
+  a
+)
+
+after : Nat -> Nat
+after(n) -> 1 + List.range(8).fold(n, |sum, _| sum + 3) * 2
+
+# Each of these needs the index or the list.
+indexed : Nat -> Nat
+indexed(n) -> List.range(n).fold(0, |total, i| total + i * i)
+
+shared : List(Nat) -> Nat
+shared(ns) -> ns.fold(1, |total, _| total * 2)
+
+skipped : Nat -> Nat
+skipped(n) -> List.range(n).drop(2).fold(1, |total, _| total * 2)
+
+listed : Nat -> (Nat, List(Nat))
+listed(n) -> List.range(n).map_with_state(1, |state, _| (state * 2, state))
+
+evens : Nat -> Nat
+evens(n) -> List.range(n).keep_if(|i| i % 2 == 0).fold(1, |total, _| total * 2)

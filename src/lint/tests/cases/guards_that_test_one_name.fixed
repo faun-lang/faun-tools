@@ -1,0 +1,62 @@
+export {coded, end, kept, longest, named, put, signed, spelled, step, widened, zero}
+
+put : (List(U8), Nat) -> List(U8)
+put(bits, 0) -> bits.append(0)
+put(bits, 1..9) -> bits.append(1)
+put(bits, d) -> bits.append(U8.wrap(d))
+
+named : (Nat, Str) -> Str
+named(_, "root") ->
+    "the first of all"
+named(at, name) -> "${name} ${at}"
+
+signed : Int -> Str
+signed(-1) -> "minus one"
+signed(0) -> "zero"
+signed(n) -> "${n}"
+
+coded : Result(Nat, [Missing, Coded({code: Nat, at: Nat})]) -> Nat
+coded(found) -> found is (
+  Ok(0) then 7
+  Error(Coded({code: 4 | 5, *})) then 8
+  Ok(n) then n
+  _ then 9
+)
+
+kept : (Nat, Result(Nat, Str)) -> Nat
+kept(_, Ok(n)) -> n
+kept(at, _) -> at
+
+# The result reads it, or another guard may hold.
+zero : (Nat, Nat) -> Nat
+zero(n, other) if n == 0 then n + other
+zero(_, other) -> other
+
+step : Nat -> Nat
+step(n)
+  if n == 0 then 1
+  if n == 1 then 2
+  else 3
+
+widened : (Nat, Nat) -> Nat
+widened(n, m) if n == 0 & m == 0 then 1
+widened(n, m) -> n + m
+
+# `==` of a type can find more equal than a pattern matches, and a rest has no
+# place for a pattern.
+spelled : F64 -> Bool
+spelled(x) if x == 0.0 then True
+spelled(x) -> x > 1.0
+
+end : (List(Nat), Nat) -> Bool
+end([_, *rest], _) if rest is [] then True
+end(xs, at) if at == xs.size() then True
+end(_, _) -> False
+
+longest : (Nat, Result(Nat, Str)) -> Nat
+longest(limit, found) if found is Ok(==limit) then 0
+longest(limit, _) -> limit
+
+expect put([], 0) == [0] & put([], 5) == [1] & put([], 20) == [20]
+expect named(1, "root") == "the first of all" & signed(-1) == "minus one" & signed(0) == "zero"
+expect coded(Ok(0)) == 7 & coded(Error(Coded({code: 5, at: 1}))) == 8 & kept(1, Ok(2)) == 2

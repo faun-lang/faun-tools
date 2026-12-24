@@ -49,6 +49,16 @@ impl<'a> Typed<'a> {
         }
         typed
     }
+
+    /// A definition of the package by its name, as [`Facts::function`] is.
+    pub(crate) fn function(&self, module: ModuleId, name: &str) -> Option<&'a Function> {
+        self.functions.get(&(module, name)).copied()
+    }
+
+    /// The type of what is written at `span`.
+    pub(crate) fn ty(&self, module: ModuleId, span: Span) -> Option<Ty> {
+        Some(self.exprs.get(&(module, span))?.ty)
+    }
 }
 
 pub(crate) struct Facts<'a> {
@@ -176,10 +186,18 @@ impl<'a> Facts<'a> {
         {
             expr = parent;
         }
-        self.typed
-            .exprs
-            .get(&(self.module, self.span(expr)))
-            .copied()
+        let found = *self.typed.exprs.get(&(self.module, self.span(expr)))?;
+        // What an interpolation shows is at its place, and what a section
+        // returns at the section's.
+        match &found.kind {
+            TypedKind::Interpolated { value, .. } => Some(value),
+            TypedKind::Lambda(_, body)
+                if body.span == found.span && !matches!(self.kind(expr), ExprKind::Section(_)) =>
+            {
+                Some(body)
+            }
+            _ => Some(found),
+        }
     }
 
     /// A definition of this module, a method by a name such as `List.map`.
@@ -252,6 +270,11 @@ impl<'a> Facts<'a> {
             }
         };
         test(expr) || self.tree().try_for_each_child(expr, inside).is_err()
+    }
+
+    /// Whether `expr` names a type, as before the dot in `Nat.add`.
+    pub(crate) fn is_type(&self, expr: ExprId) -> bool {
+        matches!(self.kind(expr), ExprKind::Name(name) if name.is_capitalised(self.source))
     }
 
     pub(crate) fn is_constant(&self, expr: ExprId) -> bool {
@@ -399,6 +422,14 @@ impl<'a> Facts<'a> {
         (before, after.unwrap_or_default())
     }
 
+    /// Whether `text`, in the place of `at`, is on one line that is not too
+    /// long.
+    pub(crate) fn fits(&self, at: Span, text: &str) -> bool {
+        let (before, after) = self.line(at);
+        let width = [before, text, after].map(|part| part.chars().count());
+        !text.contains('\n') && width.iter().sum::<usize>() <= COLUMNS
+    }
+
     /// `parts` in brackets at `at`, on one line if they fit.
     pub(crate) fn laid_out(&self, at: Span, open: &str, parts: &[String], close: &str) -> String {
         let before = self.before(at);
@@ -468,17 +499,32 @@ impl<'a> Facts<'a> {
             .is_some_and(|name| types.contains(&name))
     }
 
+    pub(crate) fn is_natural(&self, expr: ExprId) -> bool {
+        matches!(self.ty(expr).map(Ty::view), Some(View::Named(name, _)) if self.standard(name) == Some("Nat"))
+    }
+
     /// The standard library's name for what `expr` calls, such as `List.map`.
     pub(crate) fn called(&self, expr: ExprId) -> Option<&'a str> {
-        let symbol = match &self.typed(expr)?.kind {
-            TypedKind::Method(Target::Direct(symbol), _) => *symbol,
+        self.standard(self.callee(expr)?)
+    }
+
+    /// The function that `expr` calls.
+    pub(crate) fn callee(&self, expr: ExprId) -> Option<Symbol> {
+        match &self.typed(expr)?.kind {
+            TypedKind::Method(Target::Direct(symbol), _) => Some(*symbol),
             TypedKind::Call(head, _) => match head.kind {
-                TypedKind::Function(symbol) => symbol,
-                _ => return None,
+                TypedKind::Function(symbol) => Some(symbol),
+                _ => None,
             },
-            _ => return None,
-        };
-        self.standard(symbol)
+            _ => None,
+        }
+    }
+
+    /// Whether the type that has `method` has one named `other` as well.
+    pub(crate) fn has_beside(&self, method: Symbol, other: &str) -> bool {
+        let symbols = &self.checked.context.symbols;
+        let named = symbols.text(method).rsplit_once('.');
+        named.is_some_and(|(ty, _)| symbols.find(&format!("{ty}.{other}")).is_some())
     }
 
     pub(crate) fn standard(&self, symbol: Symbol) -> Option<&'a str> {
@@ -547,6 +593,19 @@ impl<'a> Facts<'a> {
             ExprKind::Method { receiver, .. } if receiver == expr => Level::Postfix,
             ExprKind::Call(head, _) if head == expr => Level::Postfix,
             _ => Level::Whole,
+        }
+    }
+
+    /// How tightly tests joined with `op` in the place of `expr` are bound,
+    /// which need no parentheses beside another `op`.
+    pub(crate) fn joined_by(&self, expr: ExprId, op: BinaryOp) -> Level {
+        let is_beside = self.parent(expr).is_some_and(
+            |parent| matches!(self.kind(parent), ExprKind::Binary { op: found, .. } if found == op),
+        );
+        if is_beside {
+            Level::Test
+        } else {
+            Level::Connective
         }
     }
 

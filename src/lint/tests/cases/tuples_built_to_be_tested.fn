@@ -1,0 +1,35 @@
+export {alone, asked!, bound, equal, half, parsed, played, timed}
+
+played : (Str, Str) -> Bool
+played(from, to) -> (Nat.from_str(from), Nat.from_str(to)) is (Ok(a), Ok(b)) & a < b
+
+timed : (Result(Nat, Str), Nat) -> Nat
+timed(found, at) -> if (found, at + 1) is (Ok(3), 1..2 | 7) then 1 else 0
+
+half : (Nat, Nat) -> Nat
+half(a, b) -> (
+  (a, b) is (_, 2) else return 9
+  a
+)
+
+alone : (Bool, Nat, Nat) -> Bool
+alone(sure, a, b) -> sure | (a, b) is (1, 2)
+
+# A member is only named, there are arms, or a value has an effect or returns early.
+bound : (Nat, Nat) -> Nat
+bound(a, b) -> if (a, b * 2) is (1, twice) then twice else 0
+
+equal : (Nat, Nat) -> Nat
+equal(a, b) -> (a, b) is (
+  (1, 1) then 2
+  (_, n) then n
+)
+
+parsed : (Str, Nat) -> Result(Bool, _)
+parsed(text, n) -> Ok((n, Nat.from_str(text)?) is (1, 2))
+
+asked! : ({} => Nat, Nat) => Bool
+asked!(ask!, n) -> (n, ask!({})) is (1, 2)
+
+expect played("1", "2") & !played("2", "1") & !played("a", "2")
+expect timed(Ok(3), 6) == 1 & timed(Ok(3), 5) == 0

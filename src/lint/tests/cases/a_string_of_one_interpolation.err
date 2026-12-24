@@ -1,13 +1,13 @@
-lint: this string only splices a `Str`
- --> a_string_of_one_splice.fn:4:19
+lint: this string only interpolates a `Str`
+ --> a_string_of_one_interpolation.fn:4:19
   |
 4 | greeting(name) -> "${name.trim()}"
   |                   ^^^^^^^^^^^^^^^^
   |
   = help: write `name.trim()`
 
-lint: this splice calls `inspect` itself
- --> a_string_of_one_splice.fn:7:29
+lint: this interpolation calls `inspect` itself
+ --> a_string_of_one_interpolation.fn:7:29
   |
 7 | described(n, names) -> "${n.inspect()} of ${names.inspect()}"
   |                             ^^^^^^^

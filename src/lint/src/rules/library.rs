@@ -1,9 +1,10 @@
-use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Name, NumeralKind, Pattern, Run};
+use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Name, NumeralKind, Pattern, Run, Span};
 use faun_frontend::check::View;
 
 use super::Finding;
 use super::callbacks::passable;
 use super::chains::{chain, folded, tested};
+use super::collections::{collection, is_value, negated};
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -15,6 +16,96 @@ pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         .or_else(|| edited(facts, expr))
         .or_else(|| emptiness(facts, expr))
         .or_else(|| prefix(facts, expr))
+        .or_else(|| repeated(facts, expr))
+        .or_else(|| collection(facts, expr))
+        .or_else(|| slice(facts, expr))
+        .or_else(|| distance(facts, expr))
+}
+
+/// `xs.drop(at).keep(n)` is `xs.slice(at, n)`.
+fn slice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let kept = call(facts, expr)?;
+    let dropped = call(facts, kept.receiver)?;
+    let is_cut =
+        facts.called(expr) == Some("List.keep") && facts.called(kept.receiver) == Some("List.drop");
+    if !is_cut || facts.defines(expr, "List.keep", "slice") {
+        return None;
+    }
+    let argument = |call: &Call| match facts.tree()[call.arguments] {
+        [only] => Some(facts.text(only)),
+        _ => None,
+    };
+    let text = format!("slice({}, {})", argument(&dropped)?, argument(&kept)?);
+    let span = dropped.name.0.through(facts.span(expr));
+    Some(Finding {
+        span,
+        message: "this `drop` then `keep` is one method".to_owned(),
+        help: format!("write `{text}`"),
+        fix: Some(vec![Edit { span, text }]),
+    })
+}
+
+/// `if a > b then a - b else b - a` is `a.distance(b)`, as is
+/// `(a - b) + (b - a)` on a `Nat`, whose difference stops at zero.
+fn distance(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let (a, b) = apart(facts, expr)?;
+    // The distance of two `Int`s is a `Nat`.
+    let ty = facts.ty(expr)?;
+    let View::Named(name, _) = ty.view() else {
+        return None;
+    };
+    let name = facts.standard(name)?;
+    if !facts.is_integer(ty)
+        || name == "Int"
+        || facts.has_effect(expr)
+        || facts.defines(expr, &format!("{name}.distance"), "distance")
+        || matches!(facts.bare(a), ExprKind::Number(_))
+    {
+        return None;
+    }
+    let receiver = facts.at_least(a, Level::Postfix);
+    let text = format!("{receiver}.distance({})", facts.text(b));
+    let message = "this is how far apart two numbers are".to_owned();
+    Some(facts.replaced(expr, message, text, Level::Postfix))
+}
+
+/// The two numbers whose difference `expr` takes in either order.
+fn apart(facts: &Facts<'_>, expr: ExprId) -> Option<(ExprId, ExprId)> {
+    let difference = |expr| match facts.bare(expr) {
+        ExprKind::Binary {
+            op: BinaryOp::Subtract,
+            left,
+            right,
+        } => Some((left, right)),
+        _ => None,
+    };
+    let is_swapped = |(a, b), (c, d)| {
+        let same = |a, b| facts.text(a) == facts.text(b);
+        same(a, d) && same(b, c)
+    };
+    match facts.kind(expr) {
+        ExprKind::If { condition, yes, no } => {
+            let ExprKind::Binary { op, left, right } = facts.bare(condition) else {
+                return None;
+            };
+            let (yes, no) = (difference(yes)?, difference(no)?);
+            let less = match op {
+                BinaryOp::Greater | BinaryOp::GreaterEqual => no,
+                BinaryOp::Less | BinaryOp::LessEqual => yes,
+                _ => return None,
+            };
+            (is_swapped(yes, no) && is_swapped(less, (left, right))).then_some((left, right))
+        }
+        ExprKind::Binary {
+            op: BinaryOp::Add,
+            left,
+            right,
+        } if facts.is_natural(expr) => {
+            let (one, other) = (difference(left)?, difference(right)?);
+            is_swapped(one, other).then_some(one)
+        }
+        _ => None,
+    }
 }
 
 pub(super) struct Call {
@@ -87,6 +178,8 @@ fn built_in(
             };
             Some(("append", facts.text(element).to_owned()))
         }
+        ("List.keep_if", &[test]) => Some(("drop_if", negated(facts, test)?)),
+        ("List.drop_if", &[test]) => Some(("keep_if", negated(facts, test)?)),
         ("Result.map_error", &[change]) => {
             let ExprKind::Lambda(parameters, reason) = facts.kind(change) else {
                 return None;
@@ -155,65 +248,98 @@ fn mapped_sum(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
 }
 
 /// `xs.set(i, xs.get(i).ok_or(0) + 1)` is `xs.update(i, |n| n + 1)`: neither
-/// changes a list that ends before the index.
+/// changes a list that ends before the index. For a map,
+/// `m.insert(k, m.get(k).ok_or(0) + 1)` is `m.update_or(k, 0, |n| n + 1)`.
 fn edited(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
-    let tree = facts.tree();
     let Call {
         receiver,
         name,
         arguments,
     } = call(facts, expr)?;
-    let [index, value] = tree[arguments] else {
+    let [index, value] = facts.tree()[arguments] else {
         return None;
     };
-    if facts.called(expr)? != "List.set" || facts.has_effect(index) {
+    let get = match facts.called(expr)? {
+        "List.set" => "List.get",
+        "Map.insert" => "Map.get",
+        "SortedMap.insert" => "SortedMap.get",
+        _ => return None,
+    };
+    // A lambda cannot leave the function, or perform its effects.
+    let leaves = |inner| matches!(facts.kind(inner), ExprKind::Try(_));
+    if [index, value].iter().any(|&part| facts.has_effect(part))
+        || facts.find(value, &leaves).is_some()
+    {
         return None;
     }
-    let read = facts.find(value, &|inner| is_read(facts, inner, receiver, index))?;
-    let list = facts.text(receiver);
-    let (before, after) = facts.around(read, value);
-    let is_read_again = [before, after].iter().any(|part| part.contains(list));
-    if is_read_again || facts.text(value).contains('\n') {
-        return None;
-    }
-    let argument =
-        if before.is_empty() && after.starts_with('.') && facts.level(value) == Level::Postfix {
-            after.to_owned()
-        } else {
-            let is_number = facts.ty(read).is_some_and(|ty| facts.is_integer(ty));
-            let word = if is_number { "n" } else { "value" };
-            if facts.reads(value, word) {
-                return None;
-            }
-            format!("|{word}| {before}{word}{after}")
-        };
+    let missing = |inner| read(facts, inner, get, receiver, index);
+    let read = facts.find(value, &|inner| missing(inner).is_some())?;
+    let argument = change(facts, receiver, read, value)?;
     let span = name.0.through(facts.span(expr));
-    let text = format!("update({}, {argument})", facts.text(index));
+    let index = facts.text(index);
+    let text = if get == "List.get" {
+        format!("update({index}, {argument})")
+    } else {
+        let missing = facts.text(missing(read)?);
+        format!("update_or({index}, {missing}, {argument})")
+    };
+    let name = name.text(facts.source);
     Some(Finding {
         span,
-        message: "this `set` changes what a `get` reads".to_owned(),
+        message: format!("this `{name}` changes what a `get` reads"),
         help: format!("write `{text}`"),
         fix: Some(vec![Edit { span, text }]),
     })
 }
 
-/// Whether `expr` is `list.get(index).ok_or(…)`.
-fn is_read(facts: &Facts<'_>, expr: ExprId, list: ExprId, index: ExprId) -> bool {
-    let read = || {
-        let or = call(facts, expr)?;
-        let get = call(facts, or.receiver)?;
-        let ([default], [at]) = (&facts.tree()[or.arguments], &facts.tree()[get.arguments]) else {
-            return None;
-        };
-        let same =
-            facts.text(get.receiver) == facts.text(list) && facts.text(*at) == facts.text(index);
-        let calls =
-            facts.called(expr)? == "Result.ok_or" && facts.called(or.receiver)? == "List.get";
-        let is_empty =
-            matches!(facts.kind(*default), ExprKind::List(elements, None) if elements.is_empty());
-        Some(same && calls && (is_empty || facts.is_constant(*default)))
+/// The function that gives `value`, given what `read` reads of `list`, if that
+/// is all that it reads of it, and it changes anything.
+fn change(facts: &Facts<'_>, list: ExprId, read: ExprId, value: ExprId) -> Option<String> {
+    let (before, after) = facts.around(read, value);
+    let is_read_again = if let ExprKind::Name(list) = facts.kind(list) {
+        let list = list.text(facts.source);
+        reads(facts, value, list) > reads(facts, read, list)
+    } else {
+        let list = facts.text(list);
+        before.contains(list) || after.contains(list)
     };
-    read().unwrap_or(false)
+    let is_unchanged = before.is_empty() && after.is_empty();
+    if is_read_again || is_unchanged || facts.text(value).contains('\n') {
+        return None;
+    }
+    if before.is_empty() && after.starts_with('.') && facts.level(value) == Level::Postfix {
+        return Some(after.to_owned());
+    }
+    let is_number = facts.ty(read).is_some_and(|ty| facts.is_integer(ty));
+    let word = if is_number { "n" } else { "value" };
+    (!facts.reads(value, word)).then(|| format!("|{word}| {before}{word}{after}"))
+}
+
+/// How many times `expr` reads `word`.
+fn reads(facts: &Facts<'_>, expr: ExprId, word: &str) -> usize {
+    let mut count = usize::from(facts.is_name(expr, word));
+    facts
+        .tree()
+        .for_each_child(expr, |child| count += reads(facts, child, word));
+    count
+}
+
+/// The `0` of `list.get(index).ok_or(0)`.
+fn read(
+    facts: &Facts<'_>,
+    expr: ExprId,
+    method: &str,
+    list: ExprId,
+    index: ExprId,
+) -> Option<ExprId> {
+    let or = call(facts, expr)?;
+    let get = call(facts, or.receiver)?;
+    let ([default], [at]) = (&facts.tree()[or.arguments], &facts.tree()[get.arguments]) else {
+        return None;
+    };
+    let same = facts.text(get.receiver) == facts.text(list) && facts.text(*at) == facts.text(index);
+    let calls = facts.called(expr)? == "Result.ok_or" && facts.called(or.receiver)? == method;
+    (same && calls && is_value(facts, *default)).then_some(*default)
 }
 
 /// `xs.keep(2) == [1, 2]` is `xs is [1, 2, *]`.
@@ -246,6 +372,51 @@ fn prefix(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let test = format!("{} is {elements}, *]", facts.text(receiver));
     let message = "this comparison tests how a list begins".to_owned();
     Some(facts.replaced(expr, message, test, Level::Test))
+}
+
+/// `List.range(n).fold(start, |state, _| step(state))` is
+/// `n.times(start, |state| step(state))`.
+fn repeated(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let tree = facts.tree();
+    let fold = call(facts, expr)?;
+    if facts.called(expr)? != "List.fold"
+        || facts.called(fold.receiver)? != "List.range"
+        || facts.defines(expr, "Nat.times", "times")
+    {
+        return None;
+    }
+    let range = call(facts, fold.receiver)?;
+    let ([count], [_, step]) = (&tree[range.arguments], &tree[fold.arguments]) else {
+        return None;
+    };
+    let ExprKind::Lambda(parameters, _) = facts.kind(*step) else {
+        return None;
+    };
+    let [state, index] = tree[parameters] else {
+        return None;
+    };
+    if !matches!(tree[index], Pattern::Wild(_)) {
+        return None;
+    }
+    let text = format!("{}.times", facts.at_least(*count, Level::Postfix));
+    Some(Finding {
+        span: facts.span(fold.receiver).through(fold.name.0),
+        message: "this range only counts how often to repeat".to_owned(),
+        help: format!("write `{text}`, without the `_`"),
+        fix: Some(vec![
+            Edit {
+                span: facts.span(fold.receiver).through(fold.name.0),
+                text,
+            },
+            Edit {
+                span: Span {
+                    start: tree[state].span().end,
+                    end: tree[index].span().end,
+                },
+                text: String::new(),
+            },
+        ]),
+    })
 }
 
 /// The `y` of `|x| x == y`, or of another operator.
@@ -328,5 +499,5 @@ fn emptiness(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     }
     let test = format!("{}.is_empty()", facts.text(receiver));
     let message = "this size is compared with 0".to_owned();
-    Some(tested(facts, expr, message, test, is_empty))
+    tested(facts, expr, message, test, is_empty)
 }

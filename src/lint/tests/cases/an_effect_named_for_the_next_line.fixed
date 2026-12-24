@@ -27,7 +27,7 @@ doubled!(ask!, n) -> (
   found = ask!(n)?
   reply = ask!(found).ok_or(1)
   found = reply + found
-  ask!(found) is Ok(last) else return Error("none")
+  last = ask!(found).set_error("none")?
   Ok(reply + last)
 )
 

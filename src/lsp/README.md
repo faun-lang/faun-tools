@@ -49,7 +49,7 @@ vim.lsp.enable("faun")
 
 One thread reads messages and another handles them in order. The second stores the open files and the last analysis of each package.
 
-- **Diagnostics are a compile's own,** with the open text in place of the files on disk. They are computed once typing pauses for 50 ms, so they say what `faun check` of the same version says. A package whose types are right is linted by the same check.
+- **Diagnostics are a compile's own,** with the open text in place of the files on disk. They are computed once typing pauses for 50 ms, so they say what `faun check` of the same version says. A package whose types are right is linted by the same check, but for `plain_literal`, which needs a check of its own.
 - **Everything else reads a survey** ([`survey.rs`](https://github.com/faun-lang/faun/blob/main/src/frontend/src/survey.rs)), which is the frontend's name resolution and inference with a hole wherever the code is wrong. It is computed when a request first needs it after an edit.
 - **A line that does not parse is blanked** for the survey, and so is an import that finds nothing. Spaces replace it, so every offset stays right.
 - **Completion writes a placeholder at the cursor,** closes what is open, and surveys that. What the survey says of it is what can be written.

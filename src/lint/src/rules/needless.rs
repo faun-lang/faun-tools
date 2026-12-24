@@ -1,6 +1,6 @@
-use faun_frontend::ast::{ExprId, ExprKind, Name, StringPart};
+use faun_frontend::ast::{ExprId, ExprKind, Name, Pattern, PatternId, StringPart};
 use faun_frontend::check::{Ty, View};
-use faun_frontend::typed::{Expr, ExprKind as TypedKind};
+use faun_frontend::typed::ExprKind as TypedKind;
 
 use super::Finding;
 use crate::Edit;
@@ -44,37 +44,30 @@ pub(super) fn named_twice(
     })
 }
 
-/// `"${text}"` is `text`, and a splice calls `inspect` itself.
-pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+/// `"${text}"` is `text`, and an interpolation calls `inspect` itself.
+pub(super) fn needless_interpolation(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let tree = facts.tree();
     let ExprKind::String(parts) = facts.kind(expr) else {
         return None;
     };
-    if let [StringPart::Splice(only)] = tree[parts]
-        && is_text(facts, spliced(facts, only)?.ty)
+    if let [StringPart::Interpolation(only)] = tree[parts]
+        && is_text(facts, facts.ty(only)?)
     {
-        let message = "this string only splices a `Str`".to_owned();
+        let message = "this string only interpolates a `Str`".to_owned();
         let text = facts.text(only).to_owned();
         return Some(facts.replaced(expr, message, text, facts.level(only)));
     }
     tree[parts].iter().find_map(|part| match *part {
-        StringPart::Splice(value) => needless_inspect(facts, value),
+        StringPart::Interpolation(value) => needless_inspect(facts, value),
         StringPart::Text(_) => None,
     })
-}
-
-fn spliced<'a>(facts: &Facts<'a>, value: ExprId) -> Option<&'a Expr> {
-    match &facts.typed(value)?.kind {
-        TypedKind::Spliced { value, .. } => Some(value),
-        _ => None,
-    }
 }
 
 fn is_text(facts: &Facts<'_>, ty: Ty) -> bool {
     Facts::is_named(ty, facts.checked.context.prelude.str_)
 }
 
-/// A splice shows a `Str` as it is, and a type not known here may be one.
+/// An interpolation shows a `Str` as it is, and a type not known here may be one.
 pub(super) fn may_be_text(facts: &Facts<'_>, ty: Ty) -> bool {
     is_text(facts, ty) || matches!(ty.view(), View::Var(_) | View::Rigid(_))
 }
@@ -83,7 +76,7 @@ fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     let ExprKind::Method { receiver, name, .. } = facts.kind(value) else {
         return None;
     };
-    let TypedKind::Method(_, parts) = &spliced(facts, value)?.kind else {
+    let TypedKind::Method(_, parts) = &facts.typed(value)?.kind else {
         return None;
     };
     let [inspected] = &parts[..] else {
@@ -91,7 +84,7 @@ fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     };
     (name.text(facts.source) == "inspect" && !may_be_text(facts, inspected.ty)).then(|| Finding {
         span: name.0,
-        message: "this splice calls `inspect` itself".to_owned(),
+        message: "this interpolation calls `inspect` itself".to_owned(),
         help: "remove the call".to_owned(),
         fix: Some(vec![Edit {
             span: facts.after(receiver, value),
@@ -131,4 +124,26 @@ pub(super) fn needless_parentheses(facts: &Facts<'_>, expr: ExprId) -> Option<Fi
     }
     let message = "these parentheses group nothing".to_owned();
     Some(facts.replaced(expr, message, text.to_owned(), Level::Postfix))
+}
+
+/// `[x, *_]` is `[x, *]`.
+pub(super) fn needless_rest(facts: &Facts<'_>, pattern: PatternId) -> Option<Finding> {
+    let tree = facts.tree();
+    let (Pattern::List {
+        rest: Some(rest), ..
+    }
+    | Pattern::Ending { front: rest, .. }) = tree[pattern]
+    else {
+        return None;
+    };
+    let span = tree[rest].span();
+    (matches!(tree[rest], Pattern::Wild(_)) && span.text(facts.source) == "_").then(|| Finding {
+        span,
+        message: "this `_` names nothing".to_owned(),
+        help: "write `*` alone".to_owned(),
+        fix: Some(vec![Edit {
+            span,
+            text: String::new(),
+        }]),
+    })
 }

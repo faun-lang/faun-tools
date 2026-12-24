@@ -1,0 +1,138 @@
+import faun {Map, Set, SortedMap}
+
+export {
+  added, aged, blanks, byte, classes, counts, dropped, empty, flags, grouped, hexes,
+  indexed, is_here, kept, letters, listed, many, members, named, nested, numbered, own,
+  padding, paired, plain, prices, rows, sorted, stocked, summed, tallied, totals,
+  trimmed, unanswered, vowel, weekend, zeros,
+}
+
+# The same value, many times.
+zeros : Nat -> List(Nat)
+zeros(n) -> List.repeat(0, n)
+
+padding : (Nat, U8) -> List(U8)
+padding(n, byte) -> List.repeat(byte, n * 2)
+
+rows : Nat -> List(List(Nat))
+rows(n) -> List.repeat([], n + 1)
+
+numbered : Nat -> List(Nat)
+numbered(n) -> List.range(n).map(|i| i + 1)
+
+nested : (Nat, Nat) -> List(List(Nat))
+nested(n, m) -> List.range(n).map(|_| List.range(m))
+
+many : (List(Nat), Nat) -> List(Nat)
+many(ns, k) -> ns.map(|_| k)
+
+# The type may be a resource, such as a socket, of which there is one each time.
+unanswered : Nat -> List(Result(a, [Missing]))
+unanswered(n) -> List.range(n).map(|_| Error(Missing))
+
+# A map of a list.
+prices : List(Str) -> Map(Str, Nat)
+prices(names) -> Map.of_list(names.map(|name| (name, name.size())))
+
+trimmed : List(Str) -> Map(Str, Nat)
+trimmed(names) ->
+  names.map(.trim())
+    .drop_if(.is_empty())
+    .fold(Map.empty, |sizes, name| sizes.insert(name, name.size()))
+
+sorted : List((Nat, Str)) -> SortedMap(Nat, Str)
+sorted(pairs) -> SortedMap.of_list(pairs)
+
+indexed : List(Str) -> Map(Str, Nat)
+indexed(names) -> names.fold(Map.empty, |all, name| all.insert(name, all.size()))
+
+stocked : (Map(Str, Nat), List(Str)) -> Map(Str, Nat)
+stocked(stock, names) -> names.fold(stock, |all, name| all.insert(name, 1))
+
+# A fold over what a map or a set contains.
+totals : Map(Str, Nat) -> Nat
+totals(ages) -> ages.fold(1, |total, name, age| total * age + name.size())
+
+listed : SortedMap(Nat, Str) -> Str
+listed(names) -> names.fold("", |text, _, name| text.concat(name))
+
+summed : Set(Nat) -> Nat
+summed(ns) -> ns.fold(1, |total, n| total * n)
+
+paired : Map(Str, Nat) -> List((Nat, Str))
+paired(ages) -> ages.to_list().fold([], |all, pair| [swapped(pair), *all])
+
+swapped : ((Str, Nat)) -> (Nat, Str)
+swapped((name, age)) -> (age, name)
+
+# A change to one entry.
+counts : (Map(U8, Nat), U8) -> Map(U8, Nat)
+counts(seen, byte) -> seen.update_or(byte, 0, |n| n + 1)
+
+grouped : (SortedMap(Nat, List(Str)), Str) -> SortedMap(Nat, List(Str))
+grouped(all, name) ->
+  all.update_or(name.size(), [], .append(name))
+
+members : (Map(Nat, Set(Nat)), Nat, Nat) -> Map(Nat, Set(Nat))
+members(all, key, n) -> all.update_or(key, Set.empty, .insert(n))
+
+aged : (Map(Str, Nat), Str) -> Map(Str, Nat)
+aged(ages, name) -> ages.insert(name, ages.get("all").ok_or(0) + 1)
+
+added : (Map(Str, Nat), Str) -> Map(Str, Nat)
+added(ages, name) -> ages.insert(name, ages.get(name).ok_or(0) + ages.size())
+
+tallied : (Map(Str, Nat), Str) -> Result(Map(Str, Nat), [Malformed])
+tallied(ages, name) -> Ok(ages.insert(name, ages.get(name).ok_or(0) + Nat.from_str(name)?))
+
+# A test that is negated.
+named : List(Str) -> List(Str)
+named(names) -> names.drop_if(.is_empty())
+
+kept : (List(Nat), List(Nat)) -> List(Nat)
+kept(ns, few) -> ns.keep_if(|n| few.contains(n) & n > 3)
+
+dropped : List(Nat) -> List(Nat)
+dropped(ns) -> ns.keep_if(|n| n != 3).drop_if(|n| n != 4)
+
+# Literals, and what is empty.
+vowel : U8 -> Bool
+vowel(letter) -> letter is ('a' | 'e' | 'i') | !(letter + 1 is ('y' | 'w'))
+
+weekend : Str -> Bool
+weekend(day) -> day is ("Saturday" | "Sunday")
+
+plain : (Nat, Nat) -> Bool
+plain(n, m) -> [1, m].contains(n) | [3].contains(n)
+
+own : F64 -> Bool
+own(x) -> [1.0, 2.0].contains(x)
+
+empty : (Str, List(Nat)) -> Bool
+empty(name, ns) -> name.is_empty() | !ns.is_empty() & !name.trim().is_empty()
+
+blanks : List(Str) -> Bool
+blanks(names) -> names == [""] | names.first() == Ok("")
+
+is_here : Str -> Bool
+is_here(path) -> path == "" | path == "." | path == "./"
+
+# A range of bytes that has a name.
+letters : U8 -> Bool
+letters(c) -> c.is_ascii_letter() | c.is_ascii_digit() | c.is_ascii_upper()
+
+hexes : U8 -> Bool
+hexes(c) -> c.is_ascii_digit() | c is ('0'..'9' | 'a'..'f') | c is '1'..'9'
+
+byte : Nat -> Bool
+byte(n) -> n is 48..57
+
+classes : U8 -> Str
+classes(c) -> c is (
+  '0'..'9' then "digit"
+  'a'..'z' then "letter"
+  _ then "other"
+)
+
+flags : List(U8) -> Bool
+flags(text) -> text.all(.is_ascii_upper())

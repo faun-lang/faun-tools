@@ -6,7 +6,7 @@ use super::needless::may_be_text;
 use crate::facts::{COLUMNS, Facts, Level};
 
 /// `name.concat(": ").concat(n.inspect())` is `"${name}: ${n}"`.
-pub(super) fn spliced_text(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+pub(super) fn interpolated_text(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let is_part = facts
         .parent(expr)
         .is_some_and(|parent| joined(facts, parent).is_some());
@@ -38,7 +38,7 @@ pub(super) fn spliced_text(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let text = format!("\"{text}\"");
     let columns = facts.before(facts.span(expr)).chars().count() + text.chars().count();
     (columns <= COLUMNS).then(|| {
-        let message = "these joins are one string with splices".to_owned();
+        let message = "these joins are one string with interpolations".to_owned();
         facts.replaced(expr, message, text, Level::Postfix)
     })
 }
@@ -80,7 +80,7 @@ fn written(facts: &Facts<'_>, part: ExprId) -> Option<String> {
     }
     let shown = facts.tree().bare(inspected(facts, part).unwrap_or(part));
     let text = facts.text(shown);
-    // A string cannot be in a splice, and calls within calls are hard to read
+    // A string cannot be in an interpolation, and calls within calls are hard to read
     // there.
     let fits = !text.contains(['"', '{', '}', '\n', '#'])
         && facts.level(shown) != Level::Whole
@@ -88,7 +88,7 @@ fn written(facts: &Facts<'_>, part: ExprId) -> Option<String> {
     fits.then(|| format!("${{{text}}}"))
 }
 
-/// The value that a splice would call `inspect` on itself.
+/// The value that an interpolation would call `inspect` on itself.
 fn inspected(facts: &Facts<'_>, expr: ExprId) -> Option<ExprId> {
     let ExprKind::Method { receiver, name, .. } = facts.kind(expr) else {
         return None;

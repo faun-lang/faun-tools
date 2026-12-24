@@ -1,0 +1,42 @@
+lint: this early return negates its test
+ --> returns_that_negate_their_test.fn:6:6
+  |
+6 |   if !crossing return at
+  |      ^^^^^^^^^
+  |
+  = help: write `crossing else return at`
+
+lint: this early return negates its test
+  --> returns_that_negate_their_test.fn:12:6
+   |
+12 |   if !(seen | parts.is_empty()) return Error(Unseen)
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `seen | parts.is_empty() else return Error(Unseen)`
+
+lint: this early return negates its test
+  --> returns_that_negate_their_test.fn:13:6
+   |
+13 |   if !parts.contains(3) return (
+   |      ^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `parts.contains(3) else return …`
+
+lint: this early return negates its test
+  --> returns_that_negate_their_test.fn:22:6
+   |
+22 |   if !(byte is ('a' | 'b')) return "other"
+   |      ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `byte is ('a' | 'b') else return "other"`
+
+lint: this early return negates its test
+  --> returns_that_negate_their_test.fn:28:6
+   |
+28 |   if !grow!({}) return 1
+   |      ^^^^^^^^^^
+   |
+   = help: write `grow!({}) else return 1`
+
+error: the package has 5 lints
+  = help: pass `--fix` to fix all

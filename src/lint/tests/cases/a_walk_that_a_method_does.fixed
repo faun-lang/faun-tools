@@ -1,0 +1,124 @@
+import faun {Succ}
+
+export {Total, all_small, any_small, both, checked, digits, each!, every, longest, parsed, random, repeated, reached, shorter, skipped, spaces, squares, stopped, sum, total, trimmed, turned, twice}
+
+sum : (List(Nat), Nat) -> Nat
+sum([], total) -> total
+sum([x, *rest], total) -> sum(rest, total + x)
+
+# The key is only passed on.
+total : (Nat, List((Nat, Nat)), Nat) -> Nat
+total(_, [], found) -> found
+total(key, [(k, v), *rest], found) -> (
+  added = if k == key then v else 0
+  total(key, rest, found + added)
+)
+
+reached : (Result(Nat, [Missing]), List(Nat)) -> Result(Nat, [Missing])
+reached(at, []) -> at
+reached(at, [door, *rest]) -> reached(at.map(|n| n + door), rest)
+
+parsed : (List(Str), Nat) -> Result(Nat, [Malformed, TooBig])
+parsed([], total) -> Ok(total)
+parsed([word, *rest], total) -> parsed(rest, added(total, word)?)
+
+added : (Nat, Str) -> Result(Nat, [Malformed, TooBig])
+added(total, word) -> U8.from_str(word).map(|n| total + n.to_nat())
+
+repeated : (Str, Nat, Str) -> Str
+repeated(_, 0, text) -> text
+repeated(word, left, text) -> repeated(word, left - 1, text.concat(word))
+
+twice : (Nat, Nat) -> Nat
+twice(0, n) -> n
+twice(Succ(left), n) -> twice(left, n * 2)
+
+spaces : List(U8) -> List(U8)
+spaces([' ' | '\t', *rest]) -> spaces(rest)
+spaces(bytes) -> bytes
+
+skipped : (List(Nat), Nat) -> List(Nat)
+skipped([], _) -> []
+skipped([x, *rest], limit) if x < limit then skipped(rest, limit)
+skipped(xs, _) -> xs
+
+all_small : (List(Nat), Nat) -> Bool
+all_small([], _) -> True
+all_small([x, *rest], limit) -> x < limit & all_small(rest, limit)
+
+any_small : (List(Nat), Nat) -> Bool
+any_small([], _) -> False
+any_small([x, *rest], limit) -> x < limit | any_small(rest, limit)
+
+every : List(Nat) -> Bool
+every([]) -> True
+every([x, *rest]) if x % 2 == 0 then every(rest)
+every(_) -> False
+
+Total : [Total(Nat)].(
+  plus : (Total, List(Nat)) -> Total
+  plus(total, []) -> total
+  plus(Total(n), [x, *rest]) -> Total(n + x).plus(rest)
+
+  count : Total -> Nat
+  count(Total(n)) -> n
+)
+
+# The step reads the rest or the count, changes two values, passes on a name
+# that it gives again, or may stop.
+longest : (List(Nat), Nat) -> Nat
+longest([], best) -> best
+longest([x, *rest], best) -> longest(rest, best.max(x + rest.size()))
+
+squares : (Nat, Nat) -> Nat
+squares(0, total) -> total
+squares(n, total) -> squares(n - 1, total + n * n)
+
+both : (List(Nat), Nat, Nat) -> Nat
+both([], a, _) -> a
+both([x, *rest], a, b) -> both(rest, a + b, x)
+
+random : (Nat, Nat, List(Nat)) -> List(Nat)
+random(0, _, found) -> found
+random(left, seed, found) -> (
+  seed = seed * 7 % 31
+  random(left - 1, seed, found.append(seed))
+)
+
+stopped : (List(Nat), Nat) -> Nat
+stopped([], total) -> total
+stopped([x, *rest], total) if x > 0 then stopped(rest, total + x)
+stopped(_, _) -> 0
+
+# The end returns more than the state, or something else.
+turned : (List(Nat), List(Nat)) -> List(Nat)
+turned([], found) -> found.reverse()
+turned([x, *rest], found) -> turned(rest, [x + 1, *found])
+
+checked : (List(Nat), Nat) -> Result(Nat, Str)
+checked([], total) -> Ok(total)
+checked([x, *rest], total) -> checked(rest, total + x)
+
+digits : List(U8) -> Bool
+digits([]) -> False
+digits([x, *rest]) -> x.is_ascii_digit() & digits(rest)
+
+shorter : List(Nat) -> List(Nat)
+shorter([_, _, *rest]) -> shorter(rest)
+shorter(xs) -> xs
+
+trimmed : (List(Nat), Nat) -> List(Nat)
+trimmed([x, *rest], limit) if x < limit then trimmed(rest, limit + 1)
+trimmed(xs, _) -> xs
+
+each! : (List(Nat), Nat => {}) => {}
+each!([], _) -> {}
+each!([x, *rest], act!) -> (
+  act!(x)
+  each!(rest, act!)
+)
+
+expect sum([1, 2], 0) == 3 & total(1, [(1, 5), (2, 6), (1, 7)], 0) == 12
+expect parsed(["1", "2"], 0) == Ok(3) & repeated("ab", 2, "") == "abab" & twice(3, 1) == 8
+expect Total(1).plus([2, 3]).count() == 6
+expect spaces([' ', 'a']) == ['a'] & all_small([1, 2], 3) & !any_small([4], 3) & every([2, 4])

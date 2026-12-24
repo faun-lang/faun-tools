@@ -41,7 +41,7 @@ lint: this lambda only calls `U8.wrap`
 lint: this call of `add` has an operator
   --> a_lambda_that_only_calls.fn:26:29
    |
-26 | grown(ns, by) -> ns.map(|n| Nat.add(n, by)).map(|n| n.add(n))
+26 | grown(ns, by) -> ns.map(|n| Nat.add(n, by)).map(|n| n.max(n))
    |                             ^^^^^^^^^^^^^^
    |
    = help: write `n + by`

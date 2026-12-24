@@ -2,6 +2,7 @@
 
 mod copies;
 mod facts;
+mod literals;
 mod rules;
 
 use faun_frontend::ast::Span;
@@ -9,6 +10,7 @@ use faun_frontend::diagnostic::Diagnostic;
 use faun_frontend::{CheckedProgram, ModuleId};
 
 use facts::{Facts, Typed};
+pub use literals::plain_literals;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lint {

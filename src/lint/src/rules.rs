@@ -4,15 +4,24 @@ mod booleans;
 mod branches;
 mod callbacks;
 mod chains;
+mod clauses;
+mod collections;
 mod effects;
+mod equality;
+mod failures;
+mod guards;
 mod library;
 mod names;
 mod needless;
+mod numbers;
+mod operators;
+mod printing;
 mod records;
 mod results;
 mod strings;
 mod successes;
 mod tests;
+mod walks;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
 use faun_syntax::visit::{Visit, walk_clause, walk_expr, walk_item, walk_module, walk_pattern};
@@ -35,20 +44,27 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("boolean_comparison", booleans::boolean_comparison),
     ("boolean_choice", booleans::boolean_choice),
     ("named_operator", booleans::named_operator),
+    ("boolean_number", numbers::boolean_number),
+    ("direct_conversion", numbers::direct_conversion),
+    ("printed_newline", printing::printed_newline),
     ("literal_alternatives", tests::literal_alternatives),
     ("range_test", tests::range_test),
+    ("tested_tuple", tests::tested_tuple),
     ("needless_lambda", callbacks::needless_lambda),
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),
     ("passed_error", results::passed_error),
+    ("replaced_error", failures::replaced_error),
+    ("mapped_success", failures::mapped_success),
     ("block_of_one_if", branches::block_of_one_if),
     ("early_return", branches::early_return),
+    ("negated_return", branches::negated_return),
     ("named_effect", effects::named_effect),
     ("ignored_unit", effects::ignored_unit),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
-    ("spliced_text", strings::spliced_text),
-    ("needless_splice", needless::needless_splice),
+    ("interpolated_text", strings::interpolated_text),
+    ("needless_interpolation", needless::needless_interpolation),
     ("needless_parentheses", needless::needless_parentheses),
 ];
 
@@ -58,6 +74,9 @@ pub(crate) fn all(facts: &Facts<'_>) -> Vec<Lint> {
         lints: Vec::new(),
     };
     for (rule, finding) in names::all(facts) {
+        rules.add(rule, finding);
+    }
+    for (rule, finding) in clauses::all(facts) {
         rules.add(rule, finding);
     }
     for finding in successes::unread_success(facts) {
@@ -144,12 +163,18 @@ impl Visit for Rules<'_> {
                 self.add(name, finding);
             }
         }
+        for (rule, finding) in clauses::arms(self.facts, expr) {
+            self.add(rule, finding);
+        }
         walk_expr(self, tree, expr);
     }
 
     fn pattern(&mut self, tree: &Tree, pattern: PatternId) {
         if let Some(finding) = records::ignored_fields(self.facts, pattern) {
             self.add("ignored_fields", finding);
+        }
+        if let Some(finding) = needless::needless_rest(self.facts, pattern) {
+            self.add("needless_rest", finding);
         }
         if let Pattern::Record { fields, .. } = tree[pattern] {
             let fields = tree[fields].iter().filter_map(|field| {

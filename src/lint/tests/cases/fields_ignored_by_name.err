@@ -54,5 +54,13 @@ lint: this pattern ignores 2 fields by name
    |
    = help: write `*` for them
 
-error: the package has 7 lints
+lint: this `_` names nothing
+  --> fields_ignored_by_name.fn:24:55
+   |
+24 | corner([({width: 0, depth, height: _, label: _}, _), *_]) -> depth
+   |                                                       ^
+   |
+   = help: write `*` alone
+
+error: the package has 8 lints
   = help: pass `--fix` to fix all

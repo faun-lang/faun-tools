@@ -18,7 +18,7 @@ named(_, name) -> name.is_empty()
 warm(kiln) -> kiln is Lit({heat, *}) & heat > 100
 
 corner : List((Box, Nat)) -> Nat
-corner([({width: 0, depth, *}, _), *_]) -> depth
+corner([({width: 0, depth, *}, _), *]) -> depth
 corner(_) -> 0
 
 # One name costs little, and the names in the others say what the type is.

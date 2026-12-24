@@ -66,8 +66,8 @@ fn the_examples_have_no_lints() {
     let faun = faun();
     let mut examples = Vec::new();
     programs(&faun.join("examples"), &mut examples);
-    // Odd spellings are what this one is for, and the package it is in has it.
-    examples.retain(|path| !path.ends_with("syntax/main.fn") && !path.ends_with("syntax/weird.fn"));
+    // These show each way to write a thing, the longer ones too.
+    examples.retain(|path| !path.starts_with(faun.join("examples/syntax")));
     let mut checked = 0;
     for example in &examples {
         // Some are for another target, or are part of a package.

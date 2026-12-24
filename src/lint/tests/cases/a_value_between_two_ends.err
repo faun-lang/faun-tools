@@ -4,7 +4,7 @@ lint: these tests ask whether `c` is in a range
 4 | is_digit(c) -> c >= '0' & c <= '9'
   |                ^^^^^^^^^^^^^^^^^^^
   |
-  = help: write `c is '0'..'9'`
+  = help: write `c.is_ascii_digit()`
 
 lint: these tests ask whether `n` is in a range
  --> a_value_between_two_ends.fn:8:6

@@ -1,0 +1,86 @@
+export {
+  Status, ageing, averages, big, bytes, checksum, chosen, count, flagged, held,
+  joined, narrowed, noise, offset, packed, ranked, same, signed, signs, sized, state,
+  status, tested, third, widened,
+}
+
+# A test as a number.
+flagged : (Nat, Nat) -> Nat
+flagged(a, b) -> if a == b then 1 else 0
+
+offset : (Int, Bool) -> Int
+offset(days, is_leap) -> days + is_leap.select(1, 0)
+
+held : (List(Nat), Nat) -> Nat
+held(ns, wanted) -> 2 * (if ns.contains(wanted) & wanted > 3 then 1 else 0)
+
+tested : List(Nat) -> Nat
+tested(ns) -> ns.map(|n| if n > 3 then 1 else 0).sum()
+
+# An exit status is no count, and these choose something else.
+status : Bool -> U8
+status(failed) -> if failed then 1 else 0
+
+third : (Bool, Bool) -> Nat
+third(a, b) -> if a then 2 if b then 1 else 0
+
+state : Bool -> (Nat, Nat)
+state(is_open) -> (if is_open then 0 else 1, is_open.select(2, 0))
+
+# A conversion through a type that is not needed.
+signed : U32 -> Int
+signed(word) -> Int.of_nat(word.to_nat()) + Int.of_nat((word >> 3).to_nat())
+
+signs : List(U8) -> List(Int)
+signs(input) -> input.map(.to_nat().to_int())
+
+noise : U64 -> F64
+noise(word) -> F64.round_of_nat((word >> 11).to_nat()) / 9007199254740992.0
+
+averages : (U32, U8) -> (F64, F32)
+averages(sum, byte) -> (F64.round_of_nat(sum.to_nat()), F32.round_of_nat(byte.to_nat()))
+
+narrowed : U32 -> U8
+narrowed(word) -> U8.wrap(word.to_nat())
+
+widened : U8 -> U16
+widened(byte) -> U16.wrap(byte.to_nat())
+
+packed : (U64, U32) -> U64
+packed(key, low) -> (key << 32) | U64.wrap(low)
+
+ranked : List(U8) -> List(U32)
+ranked(text) -> text.map(U32.wrap)
+
+same : U8 -> U8
+same(byte) -> U8.wrap(byte)
+
+# No type here has a direct conversion, or it would be another value.
+bytes : List(U32) -> List(U8)
+bytes(words) -> words.map(U8.wrap)
+
+big : (Nat, U64) -> (U64, U32)
+big(n, word) -> (U64.wrap(n), U32.wrap(word))
+
+count : (Nat, Int) -> (Int, F64, F64)
+count(n, m) -> (Int.of_nat(n), F64.round_of_nat(n), F64.round_of_int(m))
+
+sized : List(U8) -> Result(U8, [TooBig])
+sized(input) -> U8.from_nat(input.size())
+
+joined : (U8, U8) -> Nat
+joined(high, low) -> high.to_nat() * 256 + low.to_nat()
+
+checksum : Bool -> U8
+checksum(is_odd) -> U8.wrap(is_odd)
+
+Status : [Status(Nat)].(
+  of_nat : Nat -> Status
+  of_nat(n) -> Status(n)
+)
+
+ageing : U8 -> Status
+ageing(byte) -> Status.of_nat(byte.to_nat())
+
+chosen : Bool -> U16
+chosen(is_wide) -> U16.wrap(if is_wide then 640 else 320)

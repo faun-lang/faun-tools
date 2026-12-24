@@ -14,37 +14,45 @@ lint: this `if` returns what its condition is
   |
   = help: write `!(n % 2 == 0)`
 
-lint: these arms return whether a pattern matches
-  --> a_choice_between_true_and_false.fn:10:13
+lint: this `if` returns what its condition is
+  --> a_choice_between_true_and_false.fn:12:3
    |
-10 | found(r) -> r is (
+12 |   if b then True
+   |   ^^^^^^^^^^^^^^
+   |
+   = help: write `else b`
+
+lint: these arms return whether a pattern matches
+  --> a_choice_between_true_and_false.fn:16:13
+   |
+16 | found(r) -> r is (
    |             ^^^^^^
    |
    = help: write `r is Ok(_)`
 
 lint: these arms return whether a pattern matches
-  --> a_choice_between_true_and_false.fn:16:15
+  --> a_choice_between_true_and_false.fn:22:15
    |
-16 | missing(r) -> r is (
+22 | missing(r) -> r is (
    |               ^^^^^^
    |
    = help: write `!(r is (Ok(_) | Error(Closed)))`
 
 lint: one of these arms only returns `False`
-  --> a_choice_between_true_and_false.fn:32:19
+  --> a_choice_between_true_and_false.fn:35:19
    |
-32 | is_long(found) -> found is (
+35 | is_long(found) -> found is (
    |                   ^^^^^^^^^^
    |
    = help: write `found is Ok(xs) & (xs.size() > 9 | xs.is_empty())`
 
 lint: one of these arms only returns `False`
-  --> a_choice_between_true_and_false.fn:38:19
+  --> a_choice_between_true_and_false.fn:41:19
    |
-38 | rises(found) -> !(found is (
+41 | rises(found) -> !(found is (
    |                   ^^^^^^^^^^
    |
    = help: write `found is Ok((a, b)) & a < b`
 
-error: the package has 6 lints
+error: the package has 7 lints
   = help: pass `--fix` to fix all

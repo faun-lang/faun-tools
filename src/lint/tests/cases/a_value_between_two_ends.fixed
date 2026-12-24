@@ -1,7 +1,7 @@
 export {below, cold, exact, is_digit, narrow, percent, within}
 
 is_digit : U8 -> Bool
-is_digit(c) -> c is '0'..'9'
+is_digit(c) -> c.is_ascii_digit()
 
 percent : Nat -> Str
 percent(n)

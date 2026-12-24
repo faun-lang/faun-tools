@@ -1,0 +1,84 @@
+import faun {Duration}
+
+export {
+  Length, area, closed, compared, counted, either, flipped, later, masked, mixed,
+  nested, opposite, ordered, risen, scaled, shifted, spared, spliced, total, tried,
+  unlike,
+}
+
+compared : (Str, Str) -> Bool
+compared(a, b) -> a.equals(b)
+
+unlike : (Str, Str, Nat) -> Bool
+unlike(a, b, n) -> !a.equals(b) & b.trim().equals("x") & n.add(1) == 3
+
+scaled : (Nat, Nat) -> List(Nat)
+scaled(value, digit) -> [value.mul(10), value.mul(10).add(digit), value.add(digit * 2)]
+
+ordered : (Str, Str) -> Order
+ordered(a, b) -> a.size().compare(b.size()).or(a.compare(b))
+
+opposite : (Int, Int) -> (Int, Int)
+opposite(west, north) -> (west.neg(), if west > 3 then north.neg() else west)
+
+spliced : (Nat, Nat) -> Str
+spliced(a, b) -> "${a.sub(b)} left"
+
+shifted : (U32, Nat) -> U32
+shifted(word, by) -> word.shift_left(by)
+
+nested : (Nat, Nat, Nat) -> Nat
+nested(a, b, c) -> a.add(b.mul(c))
+
+either : (Result(Nat, Str), Result(Nat, Str)) -> Result(Nat, Str)
+either(a, b) -> a.or(b)
+
+area : (Length, Length) -> Length
+area(a, b) -> a.add(b)
+
+Length : [Length(Nat)].(
+  add : (Length, Length) -> Length
+  add(Length(x), Length(y)) -> Length(x.add(y))
+
+  scale : (Length, Nat) -> Length
+  scale(Length(x), by) -> Length(x * by)
+)
+
+# Each of these would need parentheses.
+spared : (Nat, Nat) -> Nat
+spared(a, b) -> a.add(b).mul(3) + a.add(b) * 2
+
+masked : (U32, U32) -> U32
+masked(word, mask) -> word.shift_right(2) & mask.and(3)
+
+mixed : (Nat, Nat) -> Nat
+mixed(a, b) -> a.mul(a + b).max(a.sub(b).pow(2))
+
+closed : (Bool, Bool) -> Bool
+closed(a, b) -> a.xor(b) | a
+
+# These are not the operator's two operands, or are no call.
+later : (Duration, Int) -> Duration
+later(wait, by) -> wait.scale(by)
+
+total : List(Nat) -> List(Nat)
+total(ns) -> ns.map(.add(1)).map(|n| n.pow(2))
+
+counted : (List(Nat), Nat) -> Nat
+counted(ns, start) -> ns.fold(start, Nat.mul)
+
+tried : (Str, Bool) -> Result(Bool, [Malformed])
+tried(text, is_odd) -> Ok(is_odd.or(Nat.from_str(text)? > 3))
+
+risen : Int -> Int
+risen(depth) -> (
+  half = depth / 2
+  (-half).add(1)
+)
+
+# A `-` that begins a line goes on with the one before.
+flipped : Int -> Int
+flipped(depth) -> (
+  half = depth / 2
+  half.neg()
+)
