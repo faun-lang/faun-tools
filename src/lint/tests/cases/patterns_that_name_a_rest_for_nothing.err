@@ -1,0 +1,50 @@
+lint: this `_` names nothing
+ --> patterns_that_name_a_rest_for_nothing.fn:4:12
+  |
+4 | first([x, *_]) -> x
+  |            ^
+  |
+  = help: write `*` alone
+
+lint: this `_` names nothing
+ --> patterns_that_name_a_rest_for_nothing.fn:8:8
+  |
+8 | last([*_, x]) -> x
+  |        ^
+  |
+  = help: write `*` alone
+
+lint: this `_` names nothing
+  --> patterns_that_name_a_rest_for_nothing.fn:12:31
+   |
+12 | middle(rows) -> rows is [[1, *_], _, *_]
+   |                               ^
+   |
+   = help: write `*` alone
+
+lint: this `_` names nothing
+  --> patterns_that_name_a_rest_for_nothing.fn:12:39
+   |
+12 | middle(rows) -> rows is [[1, *_], _, *_]
+   |                                       ^
+   |
+   = help: write `*` alone
+
+lint: these arms return whether a pattern matches
+  --> patterns_that_name_a_rest_for_nothing.fn:15:16
+   |
+15 | is_long(xs) -> xs is (
+   |                ^^^^^^^
+   |
+   = help: write `xs is [_, _, _, *_]`
+
+lint: this `_` names nothing
+  --> patterns_that_name_a_rest_for_nothing.fn:16:14
+   |
+16 |   [_, _, _, *_] then True
+   |              ^
+   |
+   = help: write `*` alone
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix all

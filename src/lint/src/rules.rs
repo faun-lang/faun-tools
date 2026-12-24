@@ -151,6 +151,9 @@ impl Visit for Rules<'_> {
         if let Some(finding) = records::ignored_fields(self.facts, pattern) {
             self.add("ignored_fields", finding);
         }
+        if let Some(finding) = needless::needless_rest(self.facts, pattern) {
+            self.add("needless_rest", finding);
+        }
         if let Pattern::Record { fields, .. } = tree[pattern] {
             let fields = tree[fields].iter().filter_map(|field| {
                 let Pattern::Bind(name) = tree[field.pattern] else {

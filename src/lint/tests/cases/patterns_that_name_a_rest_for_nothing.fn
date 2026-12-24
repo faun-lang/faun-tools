@@ -1,0 +1,26 @@
+export {after, first, is_long, last, middle}
+
+first : List(Nat) -> Nat
+first([x, *_]) -> x
+first([]) -> 0
+
+last : List(Nat) -> Nat
+last([*_, x]) -> x
+last([]) -> 0
+
+middle : List(List(Nat)) -> Bool
+middle(rows) -> rows is [[1, *_], _, *_]
+
+is_long : List(Nat) -> Bool
+is_long(xs) -> xs is (
+  [_, _, _, *_] then True
+  _ then False
+)
+
+# These give the rest a name, or have no rest.
+after : List(Nat) -> List(Nat)
+after([_, *rest]) -> rest
+after([]) -> []
+
+expect first([3, 4]) == 3 & last([3, 4]) == 4 & middle([[1], [], []])
+expect after([3, 4]) == [4] & is_long([1, 2, 3])

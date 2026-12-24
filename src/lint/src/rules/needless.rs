@@ -1,4 +1,4 @@
-use faun_frontend::ast::{ExprId, ExprKind, Name, StringPart};
+use faun_frontend::ast::{ExprId, ExprKind, Name, Pattern, PatternId, StringPart};
 use faun_frontend::check::{Ty, View};
 use faun_frontend::typed::{Expr, ExprKind as TypedKind};
 
@@ -131,4 +131,26 @@ pub(super) fn needless_parentheses(facts: &Facts<'_>, expr: ExprId) -> Option<Fi
     }
     let message = "these parentheses group nothing".to_owned();
     Some(facts.replaced(expr, message, text.to_owned(), Level::Postfix))
+}
+
+/// `[x, *_]` is `[x, *]`.
+pub(super) fn needless_rest(facts: &Facts<'_>, pattern: PatternId) -> Option<Finding> {
+    let tree = facts.tree();
+    let (Pattern::List {
+        rest: Some(rest), ..
+    }
+    | Pattern::Ending { front: rest, .. }) = tree[pattern]
+    else {
+        return None;
+    };
+    let span = tree[rest].span();
+    (matches!(tree[rest], Pattern::Wild(_)) && span.text(facts.source) == "_").then(|| Finding {
+        span,
+        message: "this `_` names nothing".to_owned(),
+        help: "write `*` alone".to_owned(),
+        fix: Some(vec![Edit {
+            span,
+            text: String::new(),
+        }]),
+    })
 }
