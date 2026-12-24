@@ -4,7 +4,7 @@ closed : Bool -> Bool
 closed(open) -> !open
 
 later : (Nat, Nat) -> Bool
-later(a, b) -> a.add(1) > b
+later(a, b) -> a + 1 > b
 
 mask : Nat -> Nat
 mask(bits) -> (1 << bits) - 1

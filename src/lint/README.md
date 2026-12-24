@@ -14,7 +14,7 @@ the formatter's.
 | `negated_comparison`   | `!(a == b)`                                           | `a != b`                          | one operator says it                   |
 | `boolean_comparison`   | `test == True`                                        | `test`                            | a `Bool` is already a test             |
 | `boolean_choice`       | `if test then True else False`                        | `test`                            | the same, with `is` for a match        |
-| `named_operator`       | `test.not()`, `Nat.shift_left(1, n)`                  | `!test`, `1 << n`                 | an operator is read faster             |
+| `named_operator`       | `test.not()`, `f(n.mul(10))`                          | `!test`, `f(n * 10)`              | an operator is read faster             |
 | `literal_alternatives` | `k == 0 \| k == 4 \| k == 9`                          | `k is (0 \| 4 \| 9)`              | the value is named once                |
 | `range_test`           | `n >= 1 & n <= 9`                                     | `n is 1..9`                       | the two ends stand side by side        |
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
@@ -55,5 +55,8 @@ however alike they look.
 `xs.keep_if(p).first()` and `xs.find(p)` have different errors, so it needs an
 `ok_or` or a test that drops the error. Of equal keys, `sort_on(k).last()` is
 the last and `max_on(k)` the first.
+
+`named_operator` leaves a method that would need parentheses as an operator:
+`value.mul(10).add(digit)` stays a chain.
 
 [style]: https://github.com/faun-lang/faun/blob/main/docs/STYLE.md

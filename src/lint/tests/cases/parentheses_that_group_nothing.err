@@ -14,6 +14,14 @@ lint: these parentheses group nothing
   |
   = help: write `height.add(1)`
 
+lint: this call of `add` has an operator
+ --> parentheses_that_group_nothing.fn:4:35
+  |
+4 | area(width, height) -> (width) * (height.add(1))
+  |                                   ^^^^^^^^^^^^^
+  |
+  = help: write `height + 1`
+
 lint: these parentheses group nothing
  --> parentheses_that_group_nothing.fn:7:19
   |
@@ -54,5 +62,13 @@ lint: these parentheses group nothing
   |
   = help: write `3`
 
-error: the package has 7 lints
+lint: this call of `add` has an operator
+  --> parentheses_that_group_nothing.fn:17:15
+   |
+17 | negated(n) -> (-n).add(1)
+   |               ^^^^^^^^^^^
+   |
+   = help: write `-n + 1`
+
+error: the package has 9 lints
   = help: pass `--fix` to fix all

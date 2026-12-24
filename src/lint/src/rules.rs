@@ -11,6 +11,7 @@ mod library;
 mod names;
 mod needless;
 mod numbers;
+mod operators;
 mod printing;
 mod records;
 mod results;
