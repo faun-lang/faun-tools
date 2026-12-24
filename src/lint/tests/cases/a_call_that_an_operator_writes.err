@@ -14,5 +14,45 @@ lint: this `gt` of a `compare` has an operator
   |
   = help: write `a.add(1) > b`
 
-error: the package has 2 lints
+lint: this call of `shift_left` has an operator
+  --> a_call_that_an_operator_writes.fn:10:15
+   |
+10 | mask(bits) -> Nat.shift_left(1, bits) - 1
+   |               ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(1 << bits)`
+
+lint: this call of `shift_left` has an operator
+  --> a_call_that_an_operator_writes.fn:13:24
+   |
+13 | slot(at, bits) -> at < Nat.shift_left(1, bits - 1)
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `1 << (bits - 1)`
+
+lint: this call of `div` has an operator
+  --> a_call_that_an_operator_writes.fn:16:16
+   |
+16 | ratio(a, b) -> F64.div(a + 1.0, F64.add(b, 1.0))
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(a + 1.0) / F64.add(b, 1.0)`
+
+lint: this call of `add` has an operator
+  --> a_call_that_an_operator_writes.fn:16:33
+   |
+16 | ratio(a, b) -> F64.div(a + 1.0, F64.add(b, 1.0))
+   |                                 ^^^^^^^^^^^^^^^
+   |
+   = help: write `b + 1.0`
+
+lint: this call of `xor` has an operator
+  --> a_call_that_an_operator_writes.fn:19:25
+   |
+19 | toggled(flags, flag) -> U8.xor(flags, flag)
+   |                         ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `flags ^ flag`
+
+error: the package has 7 lints
   = help: pass `--fix` to fix all

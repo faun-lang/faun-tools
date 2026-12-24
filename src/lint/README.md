@@ -14,7 +14,7 @@ the formatter's.
 | `negated_comparison`   | `!(a == b)`                                           | `a != b`                          | one operator says it                   |
 | `boolean_comparison`   | `test == True`                                        | `test`                            | a `Bool` is already a test             |
 | `boolean_choice`       | `if test then True else False`                        | `test`                            | the same, with `is` for a match        |
-| `named_operator`       | `test.not()`, `a.compare(b).lt()`                     | `!test`, `a < b`                  | an operator is read faster             |
+| `named_operator`       | `test.not()`, `Nat.shift_left(1, n)`                  | `!test`, `1 << n`                 | an operator is read faster             |
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |

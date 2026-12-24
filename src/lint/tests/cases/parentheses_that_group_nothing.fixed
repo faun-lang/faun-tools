@@ -4,7 +4,7 @@ area : (Nat, Nat) -> Nat
 area(width, height) -> width * height.add(1)
 
 larger : (Nat, Nat) -> Nat
-larger(a, b) -> if a > b then a else Nat.add(b * 2, 3)
+larger(a, b) -> if a > b then a else (b * 2) + 3
 
 # Without these the program changes, or is harder to read.
 called : {run: Nat, *} -> Nat

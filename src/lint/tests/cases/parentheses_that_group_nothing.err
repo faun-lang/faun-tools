@@ -30,6 +30,14 @@ lint: these parentheses group nothing
   |
   = help: write `a`
 
+lint: this call of `add` has an operator
+ --> parentheses_that_group_nothing.fn:7:43
+  |
+7 | larger(a, b) -> if(a) > b then ((a)) else Nat.add((b * 2), (3))
+  |                                           ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `(b * 2) + (3)`
+
 lint: these parentheses group nothing
  --> parentheses_that_group_nothing.fn:7:51
   |
@@ -46,5 +54,5 @@ lint: these parentheses group nothing
   |
   = help: write `3`
 
-error: the package has 6 lints
+error: the package has 7 lints
   = help: pass `--fix` to fix all

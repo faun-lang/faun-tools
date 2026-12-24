@@ -95,8 +95,71 @@ fn matched(facts: &Facts<'_>, expr: ExprId, value: ExprId, arms: [&Arm; 2]) -> O
     })
 }
 
-/// `test.not()` is `!test`, and `a.compare(b).lt()` is `a < b`.
+/// `test.not()` is `!test`, `a.compare(b).lt()` is `a < b`, and
+/// `Nat.shift_left(1, n)` is `1 << n`.
 pub(super) fn named_operator(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    named_by_type(facts, expr).or_else(|| named_by_method(facts, expr))
+}
+
+const OPERATORS: &[(&str, &str, Level)] = &[
+    ("add", "+", Level::Arithmetic),
+    ("sub", "-", Level::Arithmetic),
+    ("mul", "*", Level::Arithmetic),
+    ("div", "/", Level::Arithmetic),
+    ("mod", "%", Level::Arithmetic),
+    ("shift_left", "<<", Level::Arithmetic),
+    ("shift_right", ">>", Level::Arithmetic),
+    ("and", "&", Level::Connective),
+    ("or", "|", Level::Connective),
+    ("xor", "^", Level::Connective),
+];
+
+/// A method call, `n.shift_left(2)`, may be there to spare parentheses, and
+/// one by the type's name is not.
+fn named_by_type(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let ExprKind::Method {
+        receiver,
+        name,
+        arguments,
+    } = facts.kind(expr)
+    else {
+        return None;
+    };
+    let is_type =
+        matches!(facts.kind(receiver), ExprKind::Name(ty) if ty.is_capitalised(facts.source));
+    let called = facts.called(expr).filter(|_| is_type)?;
+    let (ty, method) = called.split_once('.')?;
+    let &(_, operator, level) = OPERATORS.iter().find(|(word, ..)| *word == method)?;
+    let [left, right] = facts.tree()[arguments] else {
+        return None;
+    };
+    // A numeral with nothing to say its type is a `Nat`.
+    let is_untyped = ty != "Nat" && matches!(facts.bare(left), ExprKind::Number(_));
+    if is_untyped || facts.defines(expr, called, method) {
+        return None;
+    }
+    let operand = |side| facts.at_least(side, Level::Prefix);
+    let mut text = format!("{} {operator} {}", operand(left), operand(right));
+    let shares_operand = facts.parent(expr).is_some_and(|parent| {
+        matches!(facts.kind(parent), ExprKind::Binary { op, .. } if Level::of(op) != Level::Comparison)
+    });
+    let level = if shares_operand {
+        Level::Postfix
+    } else {
+        level
+    };
+    if shares_operand {
+        text = format!("({text})");
+    }
+    let name = name.text(facts.source);
+    if text.contains('\n') {
+        return None;
+    }
+    let message = format!("this call of `{name}` has an operator");
+    Some(facts.replaced(expr, message, text, level))
+}
+
+fn named_by_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let ExprKind::Method { receiver, name, .. } = facts.kind(expr) else {
         return None;
     };

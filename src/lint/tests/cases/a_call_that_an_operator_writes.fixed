@@ -1,4 +1,4 @@
-export {closed, later, sorted, kept}
+export {closed, half, kept, later, mask, masked, ratio, slot, sorted, toggled, wide}
 
 closed : Bool -> Bool
 closed(open) -> !open
@@ -6,9 +6,32 @@ closed(open) -> !open
 later : (Nat, Nat) -> Bool
 later(a, b) -> a.add(1) > b
 
+mask : Nat -> Nat
+mask(bits) -> (1 << bits) - 1
+
+slot : (Nat, Nat) -> Bool
+slot(at, bits) -> at < 1 << (bits - 1)
+
+ratio : (F64, F64) -> F64
+ratio(a, b) -> (a + 1.0) / (b + 1.0)
+
+toggled : (U8, U8) -> U8
+toggled(flags, flag) -> flags ^ flag
+
 # A section reads its argument with calls, and an order can be kept.
 sorted : (Str, Str) -> Bool
 sorted(a, b) -> (a.size().compare(b.size()) | a.compare(b)).le()
 
 kept : List(Bool) -> List(Bool)
 kept(flags) -> flags.keep_if(.not())
+
+# A method may spare parentheses, a numeral alone is a `Nat`, and a function
+# that is passed is not called.
+masked : U32 -> U32
+masked(word) -> word.shift_right(2) & 0x33
+
+wide : Nat -> _
+wide(n) -> U64.shift_left(1, n)
+
+half : List(Nat) -> Nat
+half(xs) -> xs.fold(1, Nat.mul) / 2

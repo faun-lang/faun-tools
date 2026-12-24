@@ -38,5 +38,13 @@ lint: this lambda only calls `U8.wrap`
    |
    = help: pass the function: `U8.wrap`
 
-error: the package has 5 lints
+lint: this call of `add` has an operator
+  --> a_lambda_that_only_calls.fn:26:29
+   |
+26 | grown(ns, by) -> ns.map(|n| Nat.add(n, by)).map(|n| n.add(n))
+   |                             ^^^^^^^^^^^^^^
+   |
+   = help: write `n + by`
+
+error: the package has 6 lints
   = help: pass `--fix` to fix all

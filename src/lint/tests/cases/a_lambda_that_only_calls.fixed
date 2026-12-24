@@ -23,7 +23,7 @@ wrapped(ns) -> ns.map(U8.wrap)
 
 # Each of these does more than call.
 grown : (List(Nat), Nat) -> List(Nat)
-grown(ns, by) -> ns.map(|n| Nat.add(n, by)).map(|n| n.add(n))
+grown(ns, by) -> ns.map(|n| n + by).map(|n| n.add(n))
 
 added : List(Nat) -> List(Nat)
 added(ns) -> ns.map(|n| n.add(1) * 2)
