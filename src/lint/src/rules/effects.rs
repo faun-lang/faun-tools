@@ -1,4 +1,5 @@
 use faun_frontend::ast::{ExprId, ExprKind, Pattern, Span, Statement};
+use faun_frontend::check::View;
 
 use super::Finding;
 use crate::Edit;
@@ -64,6 +65,34 @@ pub(super) fn named_effect(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
                 text: joined.to_owned(),
             },
         ]),
+    })
+}
+
+/// `_ = check(x)?` is `check(x)?` where that is `{}`.
+pub(super) fn ignored_unit(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let tree = facts.tree();
+    let ExprKind::Block(lines) = facts.kind(facts.parent(expr)?) else {
+        return None;
+    };
+    let ignored = tree[lines].iter().find_map(|line| match *line {
+        Statement::Binding { pattern, value } if value == expr => Some(tree[pattern]),
+        _ => None,
+    })?;
+    let is_unit = matches!(facts.ty(expr)?.view(), View::Record([], None));
+    if !matches!(ignored, Pattern::Wild(_)) || !is_unit || !tree.may_stand_alone(expr, facts.source)
+    {
+        return None;
+    }
+    let start = ignored.span().start;
+    let end = facts.span(expr).start;
+    Some(Finding {
+        span: ignored.span().through(facts.span(expr)),
+        message: "this line ignores a `{}`".to_owned(),
+        help: "remove the `_ =`".to_owned(),
+        fix: Some(vec![Edit {
+            span: Span { start, end },
+            text: String::new(),
+        }]),
     })
 }
 

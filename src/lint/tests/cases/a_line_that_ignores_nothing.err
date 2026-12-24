@@ -1,0 +1,26 @@
+lint: this line ignores a `{}`
+ --> a_line_that_ignores_nothing.fn:8:3
+  |
+8 |   _ = positive(n)?
+  |   ^^^^^^^^^^^^^^^^
+  |
+  = help: remove the `_ =`
+
+lint: this line ignores a `{}`
+ --> a_line_that_ignores_nothing.fn:9:3
+  |
+9 |   _ = positive(m).set_error(NoSecond)?
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: remove the `_ =`
+
+lint: this line ignores a `{}`
+  --> a_line_that_ignores_nothing.fn:21:3
+   |
+21 |   _ = log!(n)
+   |   ^^^^^^^^^^^
+   |
+   = help: remove the `_ =`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all

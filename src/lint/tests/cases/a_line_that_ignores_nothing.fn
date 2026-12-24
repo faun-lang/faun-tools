@@ -1,0 +1,36 @@
+export {closed!, counted, logged!, sent, stored}
+
+positive : Nat -> Result({}, [Zero])
+positive(n) -> if n == 0 then Error(Zero) else Ok({})
+
+stored : (Nat, Nat) -> Result(Nat, _)
+stored(n, m) -> (
+  _ = positive(n)?
+  _ = positive(m).set_error(NoSecond)?
+  Ok(n * m)
+)
+
+closed! : (Nat => Result({}, Str), Nat => [], Nat) => []
+closed!(close!, done!, n) -> (
+  close!(n) is Ok(_) else return done!(1)
+  done!(0)
+)
+
+logged! : (Nat => {}, Nat) => Nat
+logged!(log!, n) -> (
+  _ = log!(n)
+  n + 1
+)
+
+# There is a value here, or a `{}` that could not stand alone.
+counted : Str -> Result(Nat, _)
+counted(text) -> (
+  _ = Nat.from_str(text)?
+  Ok(text.size())
+)
+
+sent : Nat -> Nat
+sent(n) -> (
+  _ = {}
+  n
+)

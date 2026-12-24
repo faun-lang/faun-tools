@@ -42,6 +42,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("block_of_one_if", branches::block_of_one_if),
     ("early_return", branches::early_return),
     ("named_effect", effects::named_effect),
+    ("ignored_unit", effects::ignored_unit),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
     ("spliced_text", strings::spliced_text),

@@ -24,6 +24,7 @@ the formatter's.
 | `block_of_one_if`      | `else (if a then b else c)`                           | `if a then b else c`              | conditions are tried in order          |
 | `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
 | `named_effect`         | `r = read!(f)`, then a line `r is …`                  | `read!(f) is …`                   | the name says no more than the call    |
+| `ignored_unit`         | `_ = check(order)?`                                   | `check(order)?`                   | there is nothing to ignore             |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
 | `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
