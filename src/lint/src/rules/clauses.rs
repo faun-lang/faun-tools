@@ -6,7 +6,7 @@ use faun_frontend::ast::{
 use faun_frontend::check::Ty;
 use faun_frontend::typed::ExprKind as TypedKind;
 
-use super::Finding;
+use super::{Finding, guards};
 use crate::Edit;
 use crate::facts::Facts;
 
@@ -17,6 +17,10 @@ pub(super) fn all(facts: &Facts<'_>) -> Vec<(&'static str, Finding)> {
         let cases: Vec<_> = group.iter().map(|clause| Case::of(clause)).collect();
         let joined = same_result(facts, &cases, "clauses").into_iter();
         found.extend(joined.map(|finding| ("same_result", finding)));
+        let guarded = cases
+            .iter()
+            .filter_map(|case| guards::literal_guard(facts, case));
+        found.extend(guarded.map(|finding| ("literal_guard", finding)));
     }
     found
 }
@@ -30,8 +34,15 @@ pub(super) fn arms(facts: &Facts<'_>, expr: ExprId) -> Vec<(&'static str, Findin
         .iter()
         .map(|arm| Case::of_arm(facts, arm))
         .collect();
-    let joined = same_result(facts, &cases, "arms").into_iter();
-    joined.map(|finding| ("same_result", finding)).collect()
+    let joined = same_result(facts, &cases, "arms")
+        .into_iter()
+        .map(|finding| ("same_result", finding));
+    let guarded = cases
+        .iter()
+        .filter_map(|case| guards::literal_guard(facts, case));
+    joined
+        .chain(guarded.map(|finding| ("literal_guard", finding)))
+        .collect()
 }
 
 /// The clauses of each function and method, in the order written.
@@ -75,10 +86,10 @@ fn collect<'a>(
 }
 
 /// A clause or an arm.
-struct Case {
+pub(super) struct Case {
     span: Span,
     patterns: Patterns,
-    results: Results,
+    pub(super) results: Results,
 }
 
 /// A clause's parameters, or an arm's one pattern.
@@ -107,11 +118,15 @@ impl Case {
         }
     }
 
-    fn patterns<'a>(&'a self, facts: &Facts<'a>) -> &'a [PatternId] {
+    pub(super) fn patterns<'a>(&'a self, facts: &Facts<'a>) -> &'a [PatternId] {
         match &self.patterns {
             Patterns::Parameters(parameters) => &facts.tree()[*parameters],
             Patterns::Arm(pattern) => std::slice::from_ref(pattern),
         }
+    }
+
+    pub(super) const fn is_clause(&self) -> bool {
+        matches!(self.patterns, Patterns::Parameters(_))
     }
 
     /// What it returns, where it has no guard.
@@ -346,13 +361,13 @@ fn is_aliased(facts: &Facts<'_>, case: &Case, path: &[usize]) -> bool {
 }
 
 /// `pattern` as an alternative, or as a parameter.
-fn pattern_text<'a>(facts: &Facts<'a>, pattern: PatternId) -> &'a str {
+pub(super) fn pattern_text<'a>(facts: &Facts<'a>, pattern: PatternId) -> &'a str {
     let tree = facts.tree();
     tree[tree.bare_pattern(pattern)].span().text(facts.source)
 }
 
 /// The names that `pattern` binds.
-fn names<'a>(facts: &Facts<'a>, pattern: PatternId) -> Vec<&'a str> {
+pub(super) fn names<'a>(facts: &Facts<'a>, pattern: PatternId) -> Vec<&'a str> {
     let mut found = Vec::new();
     if let Pattern::Bind(name) | Pattern::As { name, .. } = facts.tree()[pattern] {
         found.push(name.text(facts.source));
@@ -365,4 +380,12 @@ fn names<'a>(facts: &Facts<'a>, pattern: PatternId) -> Vec<&'a str> {
         found.extend(names(facts, part));
     }
     found
+}
+
+/// How often `word` is written in `text`, by itself.
+pub(super) fn mentions(text: &str, word: &str) -> usize {
+    let is_word = |character: char| character.is_ascii_alphanumeric() || character == '_';
+    text.split(|character| !is_word(character))
+        .filter(|&found| found == word)
+        .count()
 }

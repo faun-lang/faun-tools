@@ -6,6 +6,7 @@ mod callbacks;
 mod chains;
 mod clauses;
 mod effects;
+mod guards;
 mod library;
 mod names;
 mod needless;

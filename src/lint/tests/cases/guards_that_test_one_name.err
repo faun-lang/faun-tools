@@ -1,0 +1,74 @@
+lint: this guard only tests what `d` is
+ --> guards_that_test_one_name.fn:4:17
+  |
+4 | put(bits, d) if d == 0 then bits.append(0)
+  |                 ^^^^^^
+  |
+  = help: write `0` in the place of `d`
+
+lint: this guard only tests what `d` is
+ --> guards_that_test_one_name.fn:5:17
+  |
+5 | put(bits, d) if d is 1..9 then bits.append(1)
+  |                 ^^^^^^^^^
+  |
+  = help: write `1..9` in the place of `d`
+
+lint: this guard only tests what `name` is
+  --> guards_that_test_one_name.fn:10:6
+   |
+10 |   if name == "root" then
+   |      ^^^^^^^^^^^^^^
+   |
+   = help: write `"root"` in the place of `name`
+
+lint: this guard only tests what `n` is
+  --> guards_that_test_one_name.fn:15:14
+   |
+15 | signed(n) if n == -1 then "minus one"
+   |              ^^^^^^^
+   |
+   = help: write `-1` in the place of `n`
+
+lint: this guard only tests what `n` is
+  --> guards_that_test_one_name.fn:16:14
+   |
+16 | signed(n) if (n == 0) then "zero"
+   |              ^^^^^^^^
+   |
+   = help: write `0` in the place of `n`
+
+lint: these parentheses group nothing
+  --> guards_that_test_one_name.fn:16:14
+   |
+16 | signed(n) if (n == 0) then "zero"
+   |              ^^^^^^^^
+   |
+   = help: write `n == 0`
+
+lint: this guard only tests what `n` is
+  --> guards_that_test_one_name.fn:21:12
+   |
+21 |   Ok(n) if n == 0 then 7
+   |            ^^^^^^
+   |
+   = help: write `0` in the place of `n`
+
+lint: this guard only tests what `code` is
+  --> guards_that_test_one_name.fn:22:30
+   |
+22 |   Error(Coded({code, *})) if code is (4 | 5) then 8
+   |                              ^^^^^^^^^^^^^^^
+   |
+   = help: write `4 | 5` in the place of `code`
+
+lint: this guard only tests what `found` is
+  --> guards_that_test_one_name.fn:28:19
+   |
+28 | kept(_, found) if found is Ok(n) then n
+   |                   ^^^^^^^^^^^^^^
+   |
+   = help: write `Ok(n)` in the place of `found`
+
+error: the package has 9 lints
+  = help: pass `--fix` to fix all
