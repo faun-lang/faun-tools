@@ -3,4 +3,5 @@
 mod client;
 mod command;
 mod features;
+mod packages;
 mod unfinished;

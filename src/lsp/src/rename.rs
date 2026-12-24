@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
 use crate::brackets::{is_in_name, is_in_name_or_effect};
-use crate::navigation::references;
+use crate::sharing::Named;
 use crate::text::bounds;
 use crate::workspace::{Checked, Opened, Workspace};
 
@@ -87,7 +87,8 @@ pub(crate) fn rename(
         .text(opened.analysis.survey.source(module).text())
         .to_owned();
     check_name(&old, new)?;
-    let found = references(opened.analysis, module, offset, true).unwrap_or_default();
+    let named = Named::at(&opened, offset);
+    let found = named.map_or_else(Vec::new, |named| named.places(true));
     let places = places(opened.analysis, &found, &old);
     let edits = edits(&opened, &places, new)?;
     check_renamed(workspace, path, &places, new, found.len())?;

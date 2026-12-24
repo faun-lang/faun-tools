@@ -7,10 +7,8 @@ use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-use faun_syntax::Span;
 use serde_json::{Value, json};
 
-use crate::analysis::Within;
 use crate::completion::Offered;
 use crate::diagnostics::{FIX_ALL, Published, QUICK_FIX};
 use crate::paths::path_of;
@@ -18,6 +16,7 @@ use crate::protocol::{
     CANCELLED, Failure, INTERNAL_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, NOT_INITIALIZED,
     REQUEST_FAILED, notification, read, response, write,
 };
+use crate::sharing::Named;
 use crate::text::Encoding;
 use crate::workspace::{Opened, Workspace};
 use crate::{Options, completion, hints, navigation, rename, symbols};
@@ -275,6 +274,11 @@ impl<W: Write> Server<W> {
                 let renamed = rename::rename(workspace, path, offset, new);
                 return Some(renamed.map_err(rejected));
             }
+            "textDocument/references" => {
+                let declared = parameters["context"]["includeDeclaration"] != false;
+                let offset = workspace.opened(path)?.offset(&parameters["position"])?;
+                navigation::references(workspace, path, offset, declared)
+            }
             "textDocument/formatting" => {
                 let formatted = faun_fmt::format(path, text.as_str());
                 let formatted = formatted.map_err(|error| rejected(error.message));
@@ -308,7 +312,7 @@ impl<W: Write> Server<W> {
                 let Some(offset) = offset else {
                     return Ok(Value::Null);
                 };
-                reply_at(&opened, method, offset, parameters)?
+                reply_at(&opened, method, offset)?
             }
         };
         Ok(found.unwrap_or_default())
@@ -364,19 +368,10 @@ impl<W: Write> Server<W> {
 }
 
 /// Requests about the name at `offset`.
-fn reply_at(
-    opened: &Opened<'_>,
-    method: &str,
-    offset: usize,
-    parameters: &Value,
-) -> Result<Option<Value>, Failure> {
+fn reply_at(opened: &Opened<'_>, method: &str, offset: usize) -> Result<Option<Value>, Failure> {
     let Opened {
         analysis, module, ..
     } = *opened;
-    let locations = |places: Vec<Within<Span>>| {
-        let places = places.into_iter();
-        places.filter_map(|at| opened.location(at)).collect()
-    };
     Ok(match method {
         "textDocument/hover" => navigation::hover(opened, offset),
         "textDocument/definition" | "textDocument/declaration" => {
@@ -389,18 +384,12 @@ fn reply_at(
             let found = navigation::type_definition(analysis, module, offset);
             found.and_then(|at| opened.location(at))
         }
-        "textDocument/references" => {
-            let declared = parameters["context"]["includeDeclaration"] != false;
-            navigation::references(analysis, module, offset, declared).map(locations)
-        }
-        "textDocument/documentHighlight" => {
-            let places = navigation::references(analysis, module, offset, true);
-            places.map(|places| {
-                let here = places.into_iter().filter(|place| place.module == module);
-                let ranges = here.filter_map(|place| opened.range(place));
-                ranges.map(|range| json!({ "range": range })).collect()
-            })
-        }
+        "textDocument/documentHighlight" => Named::at(opened, offset).map(|named| {
+            let places = named.places(true).into_iter();
+            let here = places.filter(|place| place.module == module);
+            let ranges = here.filter_map(|place| opened.range(place));
+            ranges.map(|range| json!({ "range": range })).collect()
+        }),
         _ => return Err(unknown_method(method)),
     })
 }

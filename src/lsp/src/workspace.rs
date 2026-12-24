@@ -17,7 +17,7 @@ use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
-use crate::packages::Search;
+use crate::packages::{Search, Sharing, modules_under};
 use crate::repair::{blank_at, repaired};
 use crate::text::{Difference, Encoding, Text, bounds};
 use crate::{Options, paths};
@@ -176,6 +176,25 @@ impl Workspace {
         let open = self.documents.get(path);
         let open = open.map(|open| open.text.as_str().to_owned());
         open.or_else(|| fs::read_to_string(path).ok())
+    }
+
+    pub(crate) fn text(&self, path: &Path) -> Option<Rc<Text>> {
+        if let Some(open) = self.documents.get(path) {
+            return Some(Rc::clone(&open.text));
+        }
+        let text = fs::read_to_string(path).ok()?;
+        Some(Rc::new(Text::new(text, self.encoding)))
+    }
+
+    /// The package of the module at `path`, then the others that have it, of
+    /// those with a root module in the editor's folders or an open file. A
+    /// package with an open file is one of them.
+    pub(crate) fn sharing(&mut self, path: &Path) -> Vec<Sharing> {
+        let own = self.root_of(path);
+        let mut files: BTreeSet<_> = self.open_roots().into_iter().collect();
+        files.extend(self.folders.iter().flat_map(|folder| modules_under(folder)));
+        files.remove(&own);
+        self.search().sharing(path, &own, &files)
     }
 
     /// Whether a compile reads the module at `path` as the standard library's.

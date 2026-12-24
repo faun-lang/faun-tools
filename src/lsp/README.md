@@ -53,6 +53,7 @@ One thread reads messages and another handles them in order. The second stores t
 - **Everything else reads a survey** ([`survey.rs`](https://github.com/faun-lang/faun/blob/main/src/frontend/src/survey.rs)), which is the frontend's name resolution and inference with a hole wherever the code is wrong. It is computed when a request first needs it after an edit.
 - **A line that does not parse is blanked** for the survey, and so is an import that finds nothing. Spaces replace it, so every offset stays right.
 - **Completion writes a placeholder at the cursor,** closes what is open, and surveys that. What the survey says of it is what can be written.
+- **References are looked for in every package** that could use the name: those in the editor's folders, or with an open file, whose headers lead to it by local paths. The packages are found at each request, and only for a name that its module exports, or a method. Hidden folders, `target` and `node_modules` are skipped.
 - **Rename checks its result.** It surveys the renamed package, and rejects the name unless each place still means the one thing and nothing else does.
 - **A panic** in the compiler fails one request. The last analysis stays in use, its offsets moved past the edits since.
 
@@ -62,5 +63,5 @@ A file's package is found from its folder and those above it: the root module is
 
 - A check stops at the first stage with an error, so a syntax error hides type errors elsewhere until it is fixed, and any type error hides the lints.
 - A record's fields cannot be renamed or followed to a definition.
-- References are those in the file's own package and its dependencies, not in packages that depend on it.
+- References miss a package that is neither in the editor's folders nor open, though it depends on the name's.
 - A module reached by no root module is checked as a package of its own.

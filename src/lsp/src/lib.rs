@@ -19,6 +19,7 @@ mod protocol;
 mod rename;
 mod repair;
 mod server;
+mod sharing;
 mod symbols;
 mod text;
 mod workspace;

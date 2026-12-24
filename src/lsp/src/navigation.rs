@@ -1,5 +1,8 @@
 //! Hover, and going from a name to what it means and back.
 
+use std::collections::BTreeMap;
+use std::path::Path;
+
 use faun_frontend::ModuleId;
 use faun_frontend::check::{Surveyed, Ty, View};
 use faun_frontend::survey::DeclaredKind;
@@ -9,7 +12,8 @@ use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
 use crate::describe;
-use crate::workspace::Opened;
+use crate::sharing::{self, Named};
+use crate::workspace::{Opened, Workspace};
 
 pub(crate) fn hover(opened: &Opened<'_>, offset: usize) -> Option<Value> {
     let Opened {
@@ -117,30 +121,24 @@ pub(crate) fn type_definition(
     definition(analysis, module, Meaning::Type(Surveyed::named(ty)?))
 }
 
-/// Every place that means what is at `offset`.
+/// Every place that means what is at `offset`, in each package that can use it.
 pub(crate) fn references(
-    analysis: &Analysis,
-    module: ModuleId,
+    workspace: &mut Workspace,
+    path: &Path,
     offset: usize,
     with_declarations: bool,
-) -> Option<Vec<Within<Span>>> {
-    let meaning = analysis.use_at(module, offset)?.meaning;
-    let declarations: Vec<_> = match meaning {
-        Meaning::Local(bound) => vec![Within { module, at: bound }],
-        _ => (analysis.declarations(meaning).iter())
-            .map(|declared| Within {
-                module: declared.module,
-                at: declared.at.name,
-            })
-            .collect(),
-    };
-    let key = |within: &Within<Span>| (within.module, within.at);
-    let declared: Vec<_> = declarations.iter().map(key).collect();
-    let mut found = analysis.uses(module, meaning);
-    found.retain(|within| !declared.contains(&key(within)));
-    if with_declarations {
-        found.extend(declarations);
+) -> Option<Value> {
+    let named = Named::at(&workspace.opened(path)?, offset)?;
+    let packages = sharing::packages(workspace, &named);
+    // Packages share modules, and each says the same of those.
+    let mut found = BTreeMap::new();
+    for named in packages {
+        let analysis = &named.analysis;
+        for within in named.places(with_declarations) {
+            let path = &analysis.survey.module(within.module).path;
+            let place = found.entry((path.clone(), within.at));
+            place.or_insert_with(|| workspace.location(analysis, within));
+        }
     }
-    found.sort_unstable_by_key(key);
-    Some(found)
+    Some(found.into_values().flatten().collect())
 }
