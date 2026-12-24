@@ -64,6 +64,7 @@ A file's package is found from its folder and those above it: the root module is
 
 - A check stops at the first stage with an error, so a syntax error hides type errors elsewhere until it is fixed, and any type error hides the lints.
 - A record's fields cannot be renamed. One is followed to its definition only from `value.field`, where `value` has a declared type that lists the field, as `Point : {x : Nat}` does.
+- An import of a constructor by itself, as `{Square}`, is not found, and keeps the constructor from being renamed.
 - References and rename miss a package that is neither in the editor's folders nor open, though it depends on the name's.
 - A name of a URL dependency cannot be renamed, nor one of the standard library, except from the folder that `FAUN_LIBRARY` names. References and rename from there leave out the programs that use the library.
 - A module reached by no root module is checked as a package of its own.
