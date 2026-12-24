@@ -1,4 +1,4 @@
-use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Name, NumeralKind, Pattern, Run};
+use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Name, NumeralKind, Pattern, Run, Span};
 use faun_frontend::check::View;
 
 use super::Finding;
@@ -15,6 +15,7 @@ pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         .or_else(|| edited(facts, expr))
         .or_else(|| emptiness(facts, expr))
         .or_else(|| prefix(facts, expr))
+        .or_else(|| repeated(facts, expr))
 }
 
 pub(super) struct Call {
@@ -246,6 +247,51 @@ fn prefix(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let test = format!("{} is {elements}, *]", facts.text(receiver));
     let message = "this comparison tests how a list begins".to_owned();
     Some(facts.replaced(expr, message, test, Level::Test))
+}
+
+/// `List.range(n).fold(start, |state, _| step(state))` is
+/// `n.times(start, |state| step(state))`.
+fn repeated(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let tree = facts.tree();
+    let fold = call(facts, expr)?;
+    if facts.called(expr)? != "List.fold"
+        || facts.called(fold.receiver)? != "List.range"
+        || facts.defines(expr, "Nat.times", "times")
+    {
+        return None;
+    }
+    let range = call(facts, fold.receiver)?;
+    let ([count], [_, step]) = (&tree[range.arguments], &tree[fold.arguments]) else {
+        return None;
+    };
+    let ExprKind::Lambda(parameters, _) = facts.kind(*step) else {
+        return None;
+    };
+    let [state, index] = tree[parameters] else {
+        return None;
+    };
+    if !matches!(tree[index], Pattern::Wild(_)) {
+        return None;
+    }
+    let text = format!("{}.times", facts.at_least(*count, Level::Postfix));
+    Some(Finding {
+        span: facts.span(fold.receiver).through(fold.name.0),
+        message: "this range only counts how often to repeat".to_owned(),
+        help: format!("write `{text}`, without the `_`"),
+        fix: Some(vec![
+            Edit {
+                span: facts.span(fold.receiver).through(fold.name.0),
+                text,
+            },
+            Edit {
+                span: Span {
+                    start: tree[state].span().end,
+                    end: tree[index].span().end,
+                },
+                text: String::new(),
+            },
+        ]),
+    })
 }
 
 /// The `y` of `|x| x == y`, or of another operator.
