@@ -40,10 +40,12 @@ An `expect` is not linted, since it may show on purpose what a spelling gives.
 A rule that needs a type asks the checker: `size() == 0` is found on a type of
 the standard library, which has an `is_empty`, and on no other.
 
-`library_method` knows the pairs of calls, and the folds, that one method or
-two short ones write. It says nothing where the two differ, however alike they
-look.
-`xs.keep_if(p).first()` and `xs.find(p)` have different errors, and of equal
-values `sort().last()` is the last and `max` the first.
+`library_method` knows the chains, and the folds, that one method or two short
+ones write: `!xs.any(f)` for `xs.keep_if(f).is_empty()`, `xs.map2(ys, f)` for a
+`zip` and a `map` of each pair. It says nothing where the two differ, however
+alike they look.
+`xs.keep_if(p).first()` and `xs.find(p)` have different errors, so it needs an
+`ok_or` or a test that drops the error. Of equal keys, `sort_on(k).last()` is
+the last and `max_on(k)` the first.
 
 [style]: https://github.com/faun-lang/faun/blob/main/docs/STYLE.md

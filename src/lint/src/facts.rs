@@ -2,7 +2,7 @@
 
 use faun_frontend::ast::{
     BinaryOp, Clause, ExprId, ExprKind, Item, MethodItem, Name, Pattern, PatternId, Span,
-    Statement, Tree,
+    Statement, Tree, UnaryOp,
 };
 use faun_frontend::check::{Ty, View};
 use faun_frontend::typed::{
@@ -146,6 +146,22 @@ impl<'a> Facts<'a> {
         Span {
             start: self.span(part).end,
             end: self.span(whole).end,
+        }
+    }
+
+    /// What is written from `start` until `end`.
+    pub(crate) fn until(&self, start: Span, end: Span) -> &'a str {
+        let (start, end) = (start.start, end.start);
+        Span { start, end }.text(self.source)
+    }
+
+    /// The `!` that `expr` is written after.
+    pub(crate) fn negation(&self, expr: ExprId) -> Option<ExprId> {
+        let parent = self.parent(expr)?;
+        match self.kind(parent) {
+            ExprKind::Unary(UnaryOp::Not, _) => Some(parent),
+            ExprKind::Paren(_) => self.negation(parent),
+            _ => None,
         }
     }
 

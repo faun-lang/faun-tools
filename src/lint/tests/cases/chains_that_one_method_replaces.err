@@ -1,0 +1,306 @@
+lint: this `keep_if` then `is_empty` is one method
+  --> chains_that_one_method_replaces.fn:12:17
+   |
+12 | no_small(ns) -> ns.keep_if(|n| n < 10).is_empty()
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ns.any(|n| n < 10)`
+
+lint: this `drop_if` then `is_empty` is one method
+  --> chains_that_one_method_replaces.fn:15:21
+   |
+15 | all_small(ns) -> ns.drop_if(|n| n < 10).is_empty()
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `all`
+
+lint: this `keep_if` then `is_empty` is one method
+  --> chains_that_one_method_replaces.fn:18:18
+   |
+18 | any_small(ns) -> !ns.keep_if(|n| n < 10).is_empty() | ns.count(|n| n < 5) > 0
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(|n| n < 10)`
+
+lint: this comparison needs no count
+  --> chains_that_one_method_replaces.fn:18:55
+   |
+18 | any_small(ns) -> !ns.keep_if(|n| n < 10).is_empty() | ns.count(|n| n < 5) > 0
+   |                                                       ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(|n| n < 5)`
+
+lint: this comparison needs no count
+  --> chains_that_one_method_replaces.fn:21:13
+   |
+21 | none(ns) -> ns.count(|n| n < 10) == 0 & ns.find(|n| n > 90).is_error()
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ns.any(|n| n < 10)`
+
+lint: this `find` then `is_error` is one method
+  --> chains_that_one_method_replaces.fn:21:41
+   |
+21 | none(ns) -> ns.count(|n| n < 10) == 0 & ns.find(|n| n > 90).is_error()
+   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ns.any(|n| n > 90)`
+
+lint: this pattern tests only whether there is one
+  --> chains_that_one_method_replaces.fn:24:13
+   |
+24 | some(ns) -> ns.find(|n| n < 10) is Ok(_) | ns.find_index(|n| n > 90) is Error(_)
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(|n| n < 10)`
+
+lint: this pattern tests only whether there is one
+  --> chains_that_one_method_replaces.fn:24:44
+   |
+24 | some(ns) -> ns.find(|n| n < 10) is Ok(_) | ns.find_index(|n| n > 90) is Error(_)
+   |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ns.any(|n| n > 90)`
+
+lint: this comparison needs no count
+  --> chains_that_one_method_replaces.fn:27:15
+   |
+27 | tested(ns) -> ns.count(|n| n < 10) == ns.size() | ns.map(|n| n > 90).contains(True)
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.all(|n| n < 10)`
+
+lint: this `map` then `contains` is one method
+  --> chains_that_one_method_replaces.fn:27:51
+   |
+27 | tested(ns) -> ns.count(|n| n < 10) == ns.size() | ns.map(|n| n > 90).contains(True)
+   |                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(|n| n > 90)`
+
+lint: this `any` is negated, and so is its test
+  --> chains_that_one_method_replaces.fn:30:15
+   |
+30 | uneven(ns) -> !ns.any(|n| !(n < 10)) | !ns.all(|n| !is_even(n))
+   |               ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.all(|n| n < 10)`
+
+lint: this `!` negates a `<`
+  --> chains_that_one_method_replaces.fn:30:27
+   |
+30 | uneven(ns) -> !ns.any(|n| !(n < 10)) | !ns.all(|n| !is_even(n))
+   |                           ^^^^^^^^^
+   |
+   = help: write `n >= 10`
+
+lint: this `all` is negated, and so is its test
+  --> chains_that_one_method_replaces.fn:30:40
+   |
+30 | uneven(ns) -> !ns.any(|n| !(n < 10)) | !ns.all(|n| !is_even(n))
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(is_even)`
+
+lint: this `all` has a method of its own
+  --> chains_that_one_method_replaces.fn:36:23
+   |
+36 | unlike(ns, wanted) -> ns.all(|n| n != wanted) | !ns.all(|n| n != wanted + 1)
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ns.contains(wanted)`
+
+lint: this `all` has a method of its own
+  --> chains_that_one_method_replaces.fn:36:49
+   |
+36 | unlike(ns, wanted) -> ns.all(|n| n != wanted) | !ns.all(|n| n != wanted + 1)
+   |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.contains(wanted + 1)`
+
+lint: this `get` then `is_ok` is one method
+  --> chains_that_one_method_replaces.fn:39:26
+   |
+39 | held(ages, name) -> ages.get(name).is_ok() | ages.get("a") is Error(_)
+   |                          ^^^^^^^^^^^^^^^^^
+   |
+   = help: call `contains`
+
+lint: this pattern tests only whether there is one
+  --> chains_that_one_method_replaces.fn:39:46
+   |
+39 | held(ages, name) -> ages.get(name).is_ok() | ages.get("a") is Error(_)
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `!ages.contains("a")`
+
+lint: this pattern tests only whether there is one
+  --> chains_that_one_method_replaces.fn:43:3
+   |
+43 |   ns.find(|n| n > most) is Ok(_) else return "none"
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `ns.any(|n| n > most)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:49:17
+   |
+49 | below(ns) -> ns.fold(True, |ok, n| ok & n < 10) & !ns.fold(False, |found, n| found | n > 90)
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `all(|n| n < 10)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:49:55
+   |
+49 | below(ns) -> ns.fold(True, |ok, n| ok & n < 10) & !ns.fold(False, |found, n| found | n > 90)
+   |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `any(|n| n > 90)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:53:14
+   |
+53 |   small = ns.fold(0, |n, each| if each < 10 then n + 1 else n)
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `count(|each| each < 10)`
+
+lint: this `map` then `sum` is one method
+  --> chains_that_one_method_replaces.fn:54:14
+   |
+54 |   small + ns.map(|n| if is_even(n) then 1 else 0).sum()
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `count(is_even)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:58:19
+   |
+58 | doubled(ns) -> ns.fold([], |out, n| out.append(n * 2))
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map(|n| n * 2)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:61:17
+   |
+61 | evens(ns) -> ns.fold([], |out, n| if is_even(n) then out.append(n) else out)
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `keep_if(is_even)`
+
+lint: this `fold` has a method of its own
+  --> chains_that_one_method_replaces.fn:64:23
+   |
+64 | bytes(lines) -> lines.fold([], |out, line| out.concat(line.to_utf8()))
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `flat_map(.to_utf8())`
+
+lint: this `sort_on` then `first` is one method
+  --> chains_that_one_method_replaces.fn:68:25
+   |
+68 | nearest(names) -> names.sort_on(.size()).first()
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `min_on`
+
+lint: this `sort` then `last` is one method
+  --> chains_that_one_method_replaces.fn:71:19
+   |
+71 | largest(ns) -> ns.sort().last()
+   |                   ^^^^^^^^^^^^^
+   |
+   = help: call `max`
+
+lint: this `reverse` then `last` is one method
+  --> chains_that_one_method_replaces.fn:74:21
+   |
+74 | backwards(ns) -> ns.reverse().last()
+   |                     ^^^^^^^^^^^^^^^^
+   |
+   = help: call `first`
+
+lint: this `keep_if` then `first` is one method
+  --> chains_that_one_method_replaces.fn:77:17
+   |
+77 | found(ns) -> ns.keep_if(is_even).first().ok_or(0) + ns.drop(2).first().ok_or(0)
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `find`
+
+lint: this `drop` then `first` is one method
+  --> chains_that_one_method_replaces.fn:77:56
+   |
+77 | found(ns) -> ns.keep_if(is_even).first().ok_or(0) + ns.drop(2).first().ok_or(0)
+   |                                                        ^^^^^^^^^^^^^^^
+   |
+   = help: call `get`
+
+lint: this `get` reads the first element
+  --> chains_that_one_method_replaces.fn:82:11
+   |
+82 |   letters.get(0) == Ok('[') & letters.get(letters.size() - 1) == Ok(']')
+   |           ^^^^^^
+   |
+   = help: write `first()`
+
+lint: this `get` reads the last element
+  --> chains_that_one_method_replaces.fn:82:39
+   |
+82 |   letters.get(0) == Ok('[') & letters.get(letters.size() - 1) == Ok(']')
+   |                                       ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `last()`
+
+lint: this `zip` then `map` is one method
+  --> chains_that_one_method_replaces.fn:87:26
+   |
+87 | paired(ns, others) -> ns.zip(others).map(|(n, other)| n * other)
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map2(others, |n, other| n * other)`
+
+lint: this `fold` makes a set of a list
+  --> chains_that_one_method_replaces.fn:90:19
+   |
+90 | reached(names) -> names.fold(Set.empty, |seen, name| seen.insert(name))
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `Set.of_list(names)`
+
+lint: this `fold` makes a set of a list
+  --> chains_that_one_method_replaces.fn:93:17
+   |
+93 | sizes(names) -> names.fold(Set.empty, |seen, name| seen.insert(name.size()))
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `Set.of_list(names.map(.size()))`
+
+lint: this `concat` adds to a list written out
+  --> chains_that_one_method_replaces.fn:96:17
+   |
+96 | framed(body) -> [1, 2].concat(body)
+   |                 ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[1, 2, *body]`
+
+lint: these lines take the two parts of one list
+   --> chains_that_one_method_replaces.fn:100:3
+    |
+100 |   small = ns.keep_if(|n| n < 10)
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: call `partition`
+
+lint: these lines take the two parts of one list
+   --> chains_that_one_method_replaces.fn:107:3
+    |
+107 |   front = ns.keep(count)
+    |   ^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: call `split_at`
+
+error: the package has 38 lints
+  = help: pass `--fix` to fix all

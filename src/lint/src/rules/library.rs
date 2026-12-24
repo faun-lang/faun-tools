@@ -3,23 +3,13 @@ use faun_frontend::check::View;
 
 use super::Finding;
 use super::callbacks::passable;
+use super::chains::{chain, folded, tested};
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
-/// Two calls in a row, and the one method that does the work of both.
-const PAIRS: &[[&str; 3]] = &[
-    ["List.map", "List.flatten", "flat_map"],
-    ["List.keep_if", "List.size", "count"],
-    ["List.find", "Result.is_ok", "any"],
-    ["List.find_index", "Result.is_ok", "any"],
-    ["List.sort", "List.first", "min"],
-    ["List.reverse", "List.first", "last"],
-    ["Str.from_utf8", "Result.is_ok", "is_utf8"],
-];
-
 /// A combination of calls that one method of the standard library replaces.
 pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
-    pair(facts, expr)
+    chain(facts, expr)
         .or_else(|| single(facts, expr))
         .or_else(|| mapped_sum(facts, expr))
         .or_else(|| edited(facts, expr))
@@ -27,13 +17,13 @@ pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         .or_else(|| prefix(facts, expr))
 }
 
-struct Call {
-    receiver: ExprId,
-    name: Name,
-    arguments: Run<ExprId>,
+pub(super) struct Call {
+    pub(super) receiver: ExprId,
+    pub(super) name: Name,
+    pub(super) arguments: Run<ExprId>,
 }
 
-fn call(facts: &Facts<'_>, expr: ExprId) -> Option<Call> {
+pub(super) fn call(facts: &Facts<'_>, expr: ExprId) -> Option<Call> {
     match facts.kind(expr) {
         ExprKind::Method {
             receiver,
@@ -46,34 +36,6 @@ fn call(facts: &Facts<'_>, expr: ExprId) -> Option<Call> {
         }),
         _ => None,
     }
-}
-
-fn pair(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
-    let outer = call(facts, expr)?;
-    let inner = call(facts, outer.receiver)?;
-    let (first, second) = (facts.called(outer.receiver)?, facts.called(expr)?);
-    let &[_, _, combined] = PAIRS
-        .iter()
-        .find(|[before, after, _]| *before == first && *after == second)?;
-    if facts.defines(expr, second, combined) {
-        return None;
-    }
-    let written = [inner.name, outer.name].map(|name| name.text(facts.source));
-    Some(Finding {
-        span: inner.name.0.through(facts.span(expr)),
-        message: format!("this `{}` then `{}` is one method", written[0], written[1]),
-        help: format!("call `{combined}`"),
-        fix: Some(vec![
-            Edit {
-                span: inner.name.0,
-                text: combined.to_owned(),
-            },
-            Edit {
-                span: facts.after(outer.receiver, expr),
-                text: String::new(),
-            },
-        ]),
-    })
 }
 
 /// A method with an argument that another method builds in.
@@ -105,9 +67,14 @@ fn built_in(
 ) -> Option<(&'static str, String)> {
     let tree = facts.tree();
     match (called, arguments) {
-        ("List.any", &[test]) => Some(("contains", facts.text(compared(facts, test)?).to_owned())),
+        ("List.any", &[test]) => Some((
+            "contains",
+            facts
+                .text(compared(facts, test, BinaryOp::Equal)?)
+                .to_owned(),
+        )),
         ("List.fold", &[start, add]) if is_sum(facts, start, add) => Some(("sum", String::new())),
-        ("List.fold", &[start, join]) => joined(facts, start, join),
+        ("List.fold", &[start, step]) => folded(facts, start, step),
         ("List.flat_map", &[change]) => {
             is_itself(facts, change).then(|| ("flatten", String::new()))
         }
@@ -132,32 +99,6 @@ fn built_in(
         }
         _ => None,
     }
-}
-
-/// `fold([], |all, x| all.concat(f(x)))` is `flat_map(|x| f(x))`.
-fn joined(facts: &Facts<'_>, start: ExprId, join: ExprId) -> Option<(&'static str, String)> {
-    let tree = facts.tree();
-    let ExprKind::Lambda(parameters, body) = facts.kind(join) else {
-        return None;
-    };
-    let &[all, element] = &tree[parameters] else {
-        return None;
-    };
-    let Call {
-        receiver,
-        arguments,
-        ..
-    } = call(facts, body)?;
-    let (Pattern::Bind(all), [added]) = (tree[all], &tree[arguments]) else {
-        return None;
-    };
-    let word = all.text(facts.source);
-    let is_empty =
-        matches!(facts.kind(start), ExprKind::List(elements, None) if elements.is_empty());
-    let concats = facts.called(body) == Some("List.concat") && facts.is_name(receiver, word);
-    let element = tree[element].span().text(facts.source);
-    (is_empty && concats && !facts.reads(*added, word))
-        .then(|| ("flat_map", format!("|{element}| {}", facts.text(*added))))
 }
 
 /// Whether `change` is `|x| x`.
@@ -307,18 +248,13 @@ fn prefix(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     Some(facts.replaced(expr, message, test, Level::Test))
 }
 
-/// The `y` of `|x| x == y`.
-fn compared(facts: &Facts<'_>, test: ExprId) -> Option<ExprId> {
+/// The `y` of `|x| x == y`, or of another operator.
+pub(super) fn compared(facts: &Facts<'_>, test: ExprId, by: BinaryOp) -> Option<ExprId> {
     let tree = facts.tree();
     let ExprKind::Lambda(parameters, body) = facts.kind(test) else {
         return None;
     };
-    let ExprKind::Binary {
-        op: BinaryOp::Equal,
-        left,
-        right,
-    } = facts.kind(body)
-    else {
+    let ExprKind::Binary { op, left, right } = facts.kind(body) else {
         return None;
     };
     let [parameter] = tree[parameters] else {
@@ -328,7 +264,7 @@ fn compared(facts: &Facts<'_>, test: ExprId) -> Option<ExprId> {
         return None;
     };
     let name = name.text(facts.source);
-    (facts.is_name(left, name) && !facts.reads(right, name)).then_some(right)
+    (op == by && facts.is_name(left, name) && !facts.reads(right, name)).then_some(right)
 }
 
 /// Whether `xs.fold(start, add)` is `xs.sum()`.
@@ -362,7 +298,7 @@ fn is_sum(facts: &Facts<'_>, start: ExprId, add: ExprId) -> bool {
     is_zero(facts, start) && adds && same
 }
 
-fn is_zero(facts: &Facts<'_>, expr: ExprId) -> bool {
+pub(super) fn is_zero(facts: &Facts<'_>, expr: ExprId) -> bool {
     matches!(facts.kind(expr), ExprKind::Number(numeral)
         if numeral.kind != NumeralKind::Character
             && numeral.text(facts.source).bytes().all(|byte| matches!(byte, b'0' | b'.')))
@@ -392,9 +328,5 @@ fn emptiness(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     }
     let test = format!("{}.is_empty()", facts.text(receiver));
     let message = "this size is compared with 0".to_owned();
-    Some(if is_empty {
-        facts.replaced(expr, message, test, Level::Postfix)
-    } else {
-        facts.replaced(expr, message, format!("!{test}"), Level::Prefix)
-    })
+    Some(tested(facts, expr, message, test, is_empty))
 }

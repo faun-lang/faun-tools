@@ -1,0 +1,180 @@
+import faun {Map, Set}
+
+export {
+  all_small, any_small, backwards, below, bytes, copies, distant, doubled,
+  ends, evens, eventual, far, few, found, framed, held, joined, largest, late, lengths,
+  many, mixed, nearest, no_small, none, opened, ordered, paired, parted, parts, plain,
+  prices, products, read, reasons, reached, rest, sizes, some, started, tallied, tested, uneven, unlike,
+}
+
+# Whether any element, or every one, passes a test.
+no_small : List(Nat) -> Bool
+no_small(ns) -> ns.keep_if(|n| n < 10).is_empty()
+
+all_small : List(Nat) -> Bool
+all_small(ns) -> ns.drop_if(|n| n < 10).is_empty()
+
+any_small : List(Nat) -> Bool
+any_small(ns) -> !ns.keep_if(|n| n < 10).is_empty() | ns.count(|n| n < 5) > 0
+
+none : List(Nat) -> Bool
+none(ns) -> ns.count(|n| n < 10) == 0 & ns.find(|n| n > 90).is_error()
+
+some : List(Nat) -> Bool
+some(ns) -> ns.find(|n| n < 10) is Ok(_) | ns.find_index(|n| n > 90) is Error(_)
+
+tested : List(Nat) -> Bool
+tested(ns) -> ns.count(|n| n < 10) == ns.size() | ns.map(|n| n > 90).contains(True)
+
+uneven : List(Nat) -> Bool
+uneven(ns) -> !ns.any(|n| !(n < 10)) | !ns.all(|n| !is_even(n))
+
+is_even : Nat -> Bool
+is_even(n) -> n % 2 == 0
+
+unlike : (List(Nat), Nat) -> Bool
+unlike(ns, wanted) -> ns.all(|n| n != wanted) | !ns.all(|n| n != wanted + 1)
+
+held : (Map(Str, Nat), Str) -> Bool
+held(ages, name) -> ages.get(name).is_ok() | ages.get("a") is Error(_)
+
+started : (List(Nat), Nat) -> Str
+started(ns, most) -> (
+  ns.find(|n| n > most) is Ok(_) else return "none"
+  "some"
+)
+
+# Folds.
+below : List(Nat) -> Bool
+below(ns) -> ns.fold(True, |ok, n| ok & n < 10) & !ns.fold(False, |found, n| found | n > 90)
+
+tallied : List(Nat) -> Nat
+tallied(ns) -> (
+  small = ns.fold(0, |n, each| if each < 10 then n + 1 else n)
+  small + ns.map(|n| if is_even(n) then 1 else 0).sum()
+)
+
+doubled : List(Nat) -> List(Nat)
+doubled(ns) -> ns.fold([], |out, n| out.append(n * 2))
+
+evens : List(Nat) -> List(Nat)
+evens(ns) -> ns.fold([], |out, n| if is_even(n) then out.append(n) else out)
+
+bytes : List(Str) -> List(U8)
+bytes(lines) -> lines.fold([], |out, line| out.concat(line.to_utf8()))
+
+# Elements.
+nearest : List(Str) -> Result(Str, [Empty])
+nearest(names) -> names.sort_on(.size()).first()
+
+largest : List(Nat) -> Result(Nat, [Empty])
+largest(ns) -> ns.sort().last()
+
+backwards : List(Nat) -> Result(Nat, [Empty])
+backwards(ns) -> ns.reverse().last()
+
+found : List(Nat) -> Nat
+found(ns) -> ns.keep_if(is_even).first().ok_or(0) + ns.drop(2).first().ok_or(0)
+
+ends : Str -> Bool
+ends(line) -> (
+  letters = line.to_utf8()
+  letters.get(0) == Ok('[') & letters.get(letters.size() - 1) == Ok(']')
+)
+
+# Lists.
+paired : (List(Nat), List(Nat)) -> List(Nat)
+paired(ns, others) -> ns.zip(others).map(|(n, other)| n * other)
+
+reached : List(Str) -> Set(Str)
+reached(names) -> names.fold(Set.empty, |seen, name| seen.insert(name))
+
+sizes : List(Str) -> Set(Nat)
+sizes(names) -> names.fold(Set.empty, |seen, name| seen.insert(name.size()))
+
+framed : List(U8) -> List(U8)
+framed(body) -> [1, 2].concat(body)
+
+parted : List(Nat) -> (Nat, Nat)
+parted(ns) -> (
+  small = ns.keep_if(|n| n < 10)
+  large = ns.drop_if(|n| n < 10)
+  (small.size(), large.sum())
+)
+
+opened : (List(Nat), Nat) -> (Nat, Nat)
+opened(ns, count) -> (
+  front = ns.keep(count)
+  back = ns.drop(count)
+  (front.sum(), back.sum())
+)
+
+# Each of these does something else, or says as much.
+few : List(Nat) -> Bool
+few(ns) -> ns.count(|n| n < 10) == 1 | ns.count(|n| n < 10) > ns.size() / 2
+
+mixed : (List(Nat), Nat) -> Bool
+mixed(ns, most) -> !ns.any(|n| !is_even(n) & n < most) | ns.all(|n| n != n * n)
+
+reasons : (List(Nat), Map(Str, Nat)) -> Result(Nat, _)
+reasons(ns, ages) -> (
+  first = ns.keep_if(is_even).first()?
+  ages.get("a") is Ok(age) else return ns.get(0)
+  Ok(first + age)
+)
+
+read : List(Nat) -> Bool
+read(ns) -> ns.find(is_even) is Ok(2) | ns.get(0) == ns.get(1)
+
+ordered : List(Str) -> Result(Str, [Empty])
+ordered(names) -> names.sort_on(.size()).last()
+
+late : List((Nat, Str)) -> Result((Nat, Str), [Empty])
+late(rows) -> rows.sort().last()
+
+eventual : List(Nat) -> Bool
+eventual(ns) -> ns.fold(False, |ok, n| ok & n < 10) | ns.fold(True, |ok, n| !ok & n < 10)
+
+lengths : List(Nat) -> List(Nat)
+lengths(ns) -> ns.fold([], |out, n| out.append(n + out.size()))
+
+distant : List(Nat) -> List(Nat)
+distant(ns) -> ns.fold([], |out, n| if out.contains(n) then out else out.append(n))
+
+many : List(Nat) -> Nat
+many(ns) -> ns.fold(0, |n, each| if each < n then n + 1 else n)
+
+far : List(Nat) -> Nat
+far(ns) -> ns.fold(1, |n, each| if each < 10 then n + 1 else n)
+
+products : (List(Nat), List(Nat)) -> Nat
+products(ns, others) -> ns.zip(others).fold(0, |sum, (n, other)| sum + n * other)
+
+joined : (List(U8), List(U8)) -> List(U8)
+joined(head, body) -> [1, 2].concat(head).concat(body).concat([0, 0])
+
+copies : List(U8) -> List(U8)
+copies(body) -> [1, 2].concat([3, 4]).concat(body)
+
+parts : List(Nat) -> (Nat, Nat)
+parts(ns) -> (
+  small = ns.keep_if(|n| n < 10)
+  large = ns.drop_if(|n| n < 20)
+  (small.size(), large.sum())
+)
+
+rest : (List(Nat), Nat) -> (Nat, Nat)
+rest(ns, count) -> (
+  ns = ns.keep(count)
+  back = ns.drop(count)
+  (ns.sum(), back.sum())
+)
+
+plain : List(Nat) -> List(Nat)
+plain(ns) -> ns.drop(1).keep(2)
+
+prices : (Set(Nat), List(Nat)) -> Set(Nat)
+prices(known, ns) -> (
+  all = ns.fold(known, |seen, n| seen.insert(n))
+  ns.fold(Set.empty, |seen, n| seen.insert(seen.size() + n)).union(all)
+)

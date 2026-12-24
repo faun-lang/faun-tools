@@ -100,7 +100,7 @@ lint: this `fold` has a method of its own
 39 | letters(lines) -> lines.fold([], |all, line| all.concat(line.to_utf8()))
    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-   = help: write `flat_map(|line| line.to_utf8())`
+   = help: write `flat_map(.to_utf8())`
 
 lint: this `flat_map` has a method of its own
   --> calls_that_one_method_replaces.fn:42:21

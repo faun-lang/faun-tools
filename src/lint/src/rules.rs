@@ -3,6 +3,7 @@
 mod booleans;
 mod branches;
 mod callbacks;
+mod chains;
 mod effects;
 mod library;
 mod names;

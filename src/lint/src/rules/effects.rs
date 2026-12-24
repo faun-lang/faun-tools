@@ -45,7 +45,7 @@ pub(super) fn named_effect(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
 }
 
 /// The pattern that a line binds to `expr`, and the lines after it.
-fn bound<'a>(facts: &Facts<'a>, expr: ExprId) -> Option<(PatternId, &'a [Statement])> {
+pub(super) fn bound<'a>(facts: &Facts<'a>, expr: ExprId) -> Option<(PatternId, &'a [Statement])> {
     let ExprKind::Block(lines) = facts.kind(facts.parent(expr)?) else {
         return None;
     };

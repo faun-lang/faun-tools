@@ -56,6 +56,19 @@ pub(super) fn passable<'a>(facts: &Facts<'a>, body: ExprId, parameter: &str) -> 
     section(facts, body, parameter)
 }
 
+/// What to pass for a function of `parameter` that returns `body`.
+pub(super) fn lambda(facts: &Facts<'_>, parameter: PatternId, body: ExprId) -> String {
+    let named = match facts.tree()[parameter] {
+        Pattern::Bind(name) => passable(facts, body, name.text(facts.source)),
+        _ => None,
+    };
+    let parameter = facts.tree()[parameter].span().text(facts.source);
+    named.map_or_else(
+        || format!("|{parameter}| {}", facts.text(body)),
+        str::to_owned,
+    )
+}
+
 /// The names of parameters that are nothing but names.
 fn names<'a>(facts: &Facts<'a>, parameters: &[PatternId]) -> Option<Vec<&'a str>> {
     let name = |&parameter| match facts.tree()[parameter] {
