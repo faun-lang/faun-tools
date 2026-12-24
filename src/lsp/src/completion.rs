@@ -3,9 +3,8 @@
 use std::path::Path;
 
 use faun_frontend::ModuleId;
-use faun_frontend::check::{Ty, View};
+use faun_frontend::check::View;
 use faun_frontend::modules::{Interface, LoadedModule};
-use faun_frontend::survey::Typed as TypedExpression;
 use faun_frontend::uses::Meaning;
 use faun_syntax::Span;
 use faun_syntax::ast::Item;
@@ -14,7 +13,7 @@ use serde_json::{Value, json};
 use crate::analysis::Analysis;
 use crate::navigation::written;
 use crate::probe::{Probe, Typed, is_within};
-use crate::text::{bounds, contains};
+use crate::text::bounds;
 use crate::workspace::Workspace;
 use crate::{describe, repair};
 
@@ -157,7 +156,7 @@ impl Around<'_> {
         if let Some(Meaning::Type(name)) = base.map(|base| base.meaning) {
             return self.of_type(name);
         }
-        let Some(receiver) = self.receiver() else {
+        let Some(receiver) = self.analysis.receiver(self.module, self.name) else {
             return Vec::new();
         };
         let symbols = &self.analysis.survey.context.symbols;
@@ -179,18 +178,6 @@ impl Around<'_> {
                 )
             })
             .collect()
-    }
-
-    /// The type of what is before the `.`.
-    fn receiver(&self) -> Option<Ty> {
-        let whole = self.analysis.expression_at(self.module, self.name)?.span;
-        let expressions = &self.analysis.survey.names(self.module)?.expressions;
-        let before = |typed: &&TypedExpression| {
-            contains(whole, typed.span) && typed.span.end < self.name.start
-        };
-        let receiver = expressions.iter().filter(before);
-        let length = |typed: &&TypedExpression| typed.span.end - typed.span.start;
-        Some(receiver.max_by_key(length)?.ty)
     }
 
     fn of_type(&self, name: faun_frontend::Symbol) -> Vec<Offer> {

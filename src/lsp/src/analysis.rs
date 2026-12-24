@@ -91,6 +91,19 @@ impl Analysis {
             .copied()
     }
 
+    /// The type of what is before the `.` of the member `name`.
+    pub(crate) fn receiver(&self, module: ModuleId, name: Span) -> Option<Ty> {
+        let whole = self.expression_at(module, name)?.span;
+        let expressions = self.survey.names(module)?.expressions.iter();
+        let before =
+            expressions.filter(|typed| contains(whole, typed.span) && typed.span.end < name.start);
+        Some(
+            before
+                .max_by_key(|typed| typed.span.end - typed.span.start)?
+                .ty,
+        )
+    }
+
     pub(crate) fn local(&self, module: ModuleId, bound: Span) -> Option<Ty> {
         self.survey.names(module)?.locals.get(&bound).copied()
     }
