@@ -1,10 +1,16 @@
-export {agrees!, even, few, found, is_long, missing, odd, other_than_zero, parses, picked, rises}
+export {agrees!, even, few, found, is_long, missing, odd, other_than_zero, parses, rises, third}
 
 even : Nat -> Bool
 even(n) -> if n % 2 == 0 then True else False
 
 odd : Nat -> Bool
 odd(n) -> if n % 2 == 0 then False else True
+
+third : (Bool, Bool, Bool) -> Bool
+third(a, b, c) ->
+  if a then c
+  if b then True
+  else False
 
 found : Result(Nat, [Missing, Closed]) -> Bool
 found(r) -> r is (
@@ -24,9 +30,6 @@ few(r) -> r is (
   Ok(n) if n < 3 then True
   _ then False
 )
-
-picked : (Bool, Bool) -> Bool
-picked(a, b) -> if a then True else b
 
 is_long : Result(List(Nat), Str) -> Bool
 is_long(found) -> found is (

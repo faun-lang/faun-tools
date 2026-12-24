@@ -51,7 +51,8 @@ pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         ExprKind::If { condition, yes, no } => {
             let (yes, no) = (facts.boolean(yes)?, facts.boolean(no)?);
             let message = "this `if` returns what its condition is".to_owned();
-            (yes != no).then(|| facts.tested(expr, message, condition, yes))
+            let finding = facts.tested(expr, message, condition, yes);
+            (yes != no).then(|| after_others(facts, expr, finding))
         }
         ExprKind::Match(value, arms) => {
             let [first, second] = facts.tree()[arms] else {
@@ -61,6 +62,31 @@ pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
                 .or_else(|| tested_within(facts, expr, value, [&first, &second]))
         }
         _ => None,
+    }
+}
+
+/// Whether `expr` is a further `if`, tried where the one before it fails.
+fn is_further(facts: &Facts<'_>, expr: ExprId) -> bool {
+    facts
+        .parent(expr)
+        .is_some_and(|parent| matches!(facts.kind(parent), ExprKind::If { no, .. } if no == expr))
+}
+
+/// What replaces a further `if` needs an `else`.
+fn after_others(facts: &Facts<'_>, expr: ExprId, finding: Finding) -> Finding {
+    if !is_further(facts, expr) {
+        return finding;
+    }
+    let mut edits = finding.fix.unwrap_or_default();
+    for edit in &mut edits {
+        edit.text.insert_str(0, "else ");
+    }
+    Finding {
+        help: edits
+            .first()
+            .map_or(finding.help, |edit| format!("write `{}`", edit.text)),
+        fix: Some(edits),
+        ..finding
     }
 }
 
