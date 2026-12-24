@@ -1,42 +1,58 @@
 lint: `answer` is read once, where the next line begins
- --> an_effect_named_for_the_next_line.fn:5:3
-  |
-5 |   answer = ask!(n)
-  |   ^^^^^^^^^^^^^^^^
-  |
-  = help: write the call there
+  --> an_effect_named_for_the_next_line.fn:19:3
+   |
+19 |   answer = ask!(n)
+   |   ^^^^^^^^^^^^^^^^
+   |
+   = help: write the call there
 
 lint: `asked` is read once, where the next line begins
-  --> an_effect_named_for_the_next_line.fn:14:3
+  --> an_effect_named_for_the_next_line.fn:28:3
    |
-14 |   asked = ask!(n)
+28 |   asked = ask!(n)
    |   ^^^^^^^^^^^^^^^
    |
    = help: write the call there
 
 lint: `reply` is read once, where the next line begins
-  --> an_effect_named_for_the_next_line.fn:16:3
+  --> an_effect_named_for_the_next_line.fn:30:3
    |
-16 |   reply = ask!(found)
+30 |   reply = ask!(found)
    |   ^^^^^^^^^^^^^^^^^^^
    |
    = help: write the call there
 
 lint: `more` is read once, where the next line begins
-  --> an_effect_named_for_the_next_line.fn:19:3
+  --> an_effect_named_for_the_next_line.fn:33:3
    |
-19 |   more = ask!(found)
+33 |   more = ask!(found)
    |   ^^^^^^^^^^^^^^^^^^
    |
    = help: write the call there
 
 lint: `answer` is read once, where the next line begins
-  --> an_effect_named_for_the_next_line.fn:26:3
+  --> an_effect_named_for_the_next_line.fn:40:3
    |
-26 |   answer = ask!(n)
+40 |   answer = ask!(n)
    |   ^^^^^^^^^^^^^^^^
    |
    = help: write the call there
 
-error: the package has 5 lints
+lint: `input` is read once, where the next line begins
+  --> an_effect_named_for_the_next_line.fn:47:3
+   |
+47 |   input = host.stdin.read_all!()
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the call there
+
+lint: `args` is read once, where the next line begins
+  --> an_effect_named_for_the_next_line.fn:49:3
+   |
+49 |   args = host.args!()
+   |   ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write the call there
+
+error: the package has 7 lints
   = help: pass `--fix` to fix all

@@ -1,4 +1,18 @@
-export {described!, doubled!, first!, later!, pure, spaced!, squared!, within!}
+import faun.host {Host}
+
+export {
+  described!,
+  doubled!,
+  first!,
+  later!,
+  measured!,
+  pure,
+  spaced!,
+  squared!,
+  summed!,
+  total!,
+  within!,
+}
 
 first! : (Nat => Result(Nat, Str), Nat) => Nat
 first!(ask!, n) -> (
@@ -26,6 +40,15 @@ squared!(ask!, n) -> (
   answer = ask!(n)
   answer = answer + 1
   answer * answer
+)
+
+measured! : Host => Nat
+measured!(host) -> (
+  input = host.stdin.read_all!()
+  input is Ok(bytes) else return 0
+  args = host.args!()
+  args = args.drop(1).map(.size())
+  bytes.size() + args.sum()
 )
 
 # These read the name later, inside another call, twice, or after a comment,
@@ -62,3 +85,20 @@ pure(xs) -> (
   largest = xs.max()
   largest.ok_or(0)
 )
+
+# These name what several calls give, or begin a chain of more than one line.
+total! : Host => Nat
+total!(host) -> (
+  rounds = host.args!().get(1).try_map(Nat.from_utf8).ok_or(10)
+  rounds.min(100)
+)
+
+summed! : Host => Nat
+summed!(host) -> (
+  args = host.args!()
+  args.fold(
+    0,
+    |sum, arg| sum + arg.size() * arg.size() + arg.first().ok_or(0).to_nat() + args_cost,
+  )
+)
+args_cost = 3

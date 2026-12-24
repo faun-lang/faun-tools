@@ -3,7 +3,7 @@ use faun_frontend::check::View;
 
 use super::Finding;
 use crate::Edit;
-use crate::facts::{COLUMNS, Facts, Level};
+use crate::facts::{COLUMNS, Facts};
 
 /// `r = read!(path)` and then `r is …` are `read!(path) is …`.
 pub(super) fn named_effect(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
@@ -11,7 +11,8 @@ pub(super) fn named_effect(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let Pattern::Bind(name) = facts.tree()[pattern] else {
         return None;
     };
-    if facts.level(expr) != Level::Postfix || !facts.has_effect(expr) {
+    // The name of what several calls give says more than they do.
+    if !is_one_call(facts, expr) || !facts.has_effect(expr) {
         return None;
     }
     let word = name.text(facts.source);
@@ -44,6 +45,21 @@ pub(super) fn named_effect(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     })
 }
 
+/// Whether `expr` calls a function, or a method of a name or of its field, and
+/// no more than a `?` reads the result.
+fn is_one_call(facts: &Facts<'_>, expr: ExprId) -> bool {
+    let mut at = match facts.kind(expr) {
+        ExprKind::Try(value) => return is_one_call(facts, value),
+        ExprKind::Call(function, _) => function,
+        ExprKind::Method { receiver, .. } => receiver,
+        _ => return false,
+    };
+    while let ExprKind::Member(inner, _) = facts.kind(at) {
+        at = inner;
+    }
+    matches!(facts.kind(at), ExprKind::Name(_))
+}
+
 /// The pattern that a line binds to `expr`, and the lines after it.
 pub(super) fn bound<'a>(facts: &Facts<'a>, expr: ExprId) -> Option<(PatternId, &'a [Statement])> {
     let ExprKind::Block(lines) = facts.kind(facts.parent(expr)?) else {
@@ -69,12 +85,28 @@ fn only_read(facts: &Facts<'_>, lines: &[Statement], word: &str) -> Option<ExprI
     (count(rest, word) == 1).then_some(read)
 }
 
-/// Whether the line of `read` has room for `call` in its place.
+/// Whether the line of `read` has room for `call` in its place, and all that
+/// is called on `read` is on that line. A longer chain has a line for each call.
 fn fits(facts: &Facts<'_>, call: ExprId, read: ExprId) -> bool {
-    let joined = facts.text(call);
     let (before, after) = facts.line(facts.span(read));
-    let columns = [before, joined, after].map(|part| part.chars().count());
-    !joined.contains('\n') && columns.iter().sum::<usize>() <= COLUMNS
+    let columns = [before, facts.text(call), after].map(|part| part.chars().count());
+    let is_on_one_line = [call, chain(facts, read)]
+        .iter()
+        .all(|&part| !facts.text(part).contains('\n'));
+    is_on_one_line && columns.iter().sum::<usize>() <= COLUMNS
+}
+
+/// The calls and fields that begin with `expr`.
+fn chain(facts: &Facts<'_>, expr: ExprId) -> ExprId {
+    let mut whole = expr;
+    while let Some(parent) = facts.parent(whole) {
+        match facts.kind(parent) {
+            ExprKind::Method { receiver, .. } if receiver == whole => whole = parent,
+            ExprKind::Member(..) | ExprKind::Try(_) => whole = parent,
+            _ => break,
+        }
+    }
+    whole
 }
 
 /// `_ = check(x)?` is `check(x)?` where that is `{}`.
