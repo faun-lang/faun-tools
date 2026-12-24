@@ -36,6 +36,7 @@ the formatter's.
 | `direct_conversion`    | `Int.of_nat(word.to_nat())`                           | `word.to_int()`                   | one step says it                       |
 | `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |
+| `printed_newline`      | `host.print!("done\n")`                               | `host.println!("done")`           | the name says that the line ends       |
 | `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                     |
 | `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions][style]    |
 | `prefix_and_type`      | `is_x` that returns no `Bool`, `T.from_x` no `Result` | `T.of_x`                          | [the prefix promises the type][style]  |

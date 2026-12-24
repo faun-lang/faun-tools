@@ -11,6 +11,7 @@ mod library;
 mod names;
 mod needless;
 mod numbers;
+mod printing;
 mod records;
 mod results;
 mod strings;
@@ -40,6 +41,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("named_operator", booleans::named_operator),
     ("boolean_number", numbers::boolean_number),
     ("direct_conversion", numbers::direct_conversion),
+    ("printed_newline", printing::printed_newline),
     ("literal_alternatives", tests::literal_alternatives),
     ("range_test", tests::range_test),
     ("needless_lambda", callbacks::needless_lambda),
