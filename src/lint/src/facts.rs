@@ -176,10 +176,18 @@ impl<'a> Facts<'a> {
         {
             expr = parent;
         }
-        self.typed
-            .exprs
-            .get(&(self.module, self.span(expr)))
-            .copied()
+        let found = *self.typed.exprs.get(&(self.module, self.span(expr)))?;
+        // What a splice shows is at the splice's place, and what a section
+        // returns at the section's.
+        match &found.kind {
+            TypedKind::Spliced { value, .. } => Some(value),
+            TypedKind::Lambda(_, body)
+                if body.span == found.span && !matches!(self.kind(expr), ExprKind::Section(_)) =>
+            {
+                Some(body)
+            }
+            _ => Some(found),
+        }
     }
 
     /// A definition of this module, a method by a name such as `List.map`.

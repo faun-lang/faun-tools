@@ -374,5 +374,5 @@ fn emptiness(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     }
     let test = format!("{}.is_empty()", facts.text(receiver));
     let message = "this size is compared with 0".to_owned();
-    Some(tested(facts, expr, message, test, is_empty))
+    tested(facts, expr, message, test, is_empty)
 }

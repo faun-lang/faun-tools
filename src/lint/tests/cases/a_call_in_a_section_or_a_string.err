@@ -1,0 +1,90 @@
+lint: this `map` then `flatten` is one method
+  --> a_call_in_a_section_or_a_string.fn:10:27
+   |
+10 | joined(rows) -> rows.map(.map(.reverse()).flatten())
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `flat_map`
+
+lint: this `drop_if` then `is_empty` is one method
+  --> a_call_in_a_section_or_a_string.fn:13:26
+   |
+13 | small(rows) -> rows.map(.drop_if(|n| n < 10).is_empty())
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `all`
+
+lint: this `fold` has a method of its own
+  --> a_call_in_a_section_or_a_string.fn:16:27
+   |
+16 | totals(rows) -> rows.map(.fold(0, |total, n| total + n))
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `sum()`
+
+lint: this `zip` then `map` is one method
+  --> a_call_in_a_section_or_a_string.fn:19:31
+   |
+19 | paired(rows, ns) -> rows.map(.zip(ns).map(|(a, b)| a * b))
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map2(ns, |a, b| a * b)`
+
+lint: this `concat` has a method of its own
+  --> a_call_in_a_section_or_a_string.fn:22:28
+   |
+22 | held(rows, n) -> rows.map(.concat([n]))
+   |                            ^^^^^^^^^^^
+   |
+   = help: write `append(n)`
+
+lint: this `fold` adds up what a `map` gives
+  --> a_call_in_a_section_or_a_string.fn:26:35
+   |
+26 | shown(bytes) -> "a sum of ${bytes.fold(0, |total, byte| total + byte.to_nat())}"
+   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `map(.to_nat()).sum()`
+
+lint: this `keep_if` then `size` is one method
+  --> a_call_in_a_section_or_a_string.fn:29:22
+   |
+29 | counted(ns) -> "${ns.keep_if(|n| n < 10).size()} are small"
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: call `count`
+
+lint: this size is compared with 0
+  --> a_call_in_a_section_or_a_string.fn:32:25
+   |
+32 | blank(name) -> "it is ${name.size() == 0}, and ${!(name.size() == 1)}"
+   |                         ^^^^^^^^^^^^^^^^
+   |
+   = help: write `name.is_empty()`
+
+lint: this `!` negates a `==`
+  --> a_call_in_a_section_or_a_string.fn:32:50
+   |
+32 | blank(name) -> "it is ${name.size() == 0}, and ${!(name.size() == 1)}"
+   |                                                  ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `name.size() != 1`
+
+lint: this call of `not` has an operator
+  --> a_call_in_a_section_or_a_string.fn:35:29
+   |
+35 | asleep(awake) -> "asleep: ${awake.not()}"
+   |                             ^^^^^^^^^^^
+   |
+   = help: write `!awake`
+
+lint: this `sort` then `last` is one method
+  --> a_call_in_a_section_or_a_string.fn:38:22
+   |
+38 | longest(ns) -> "${ns.sort().last()}"
+   |                      ^^^^^^^^^^^^^
+   |
+   = help: call `max`
+
+error: the package has 11 lints
+  = help: pass `--fix` to fix all

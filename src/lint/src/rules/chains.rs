@@ -127,24 +127,26 @@ fn asked(
         end: facts.span(inner).end,
     };
     let text = format!("{list}{method}{}", arguments.text(facts.source));
-    Some(tested(facts, expr, message, text, positive))
+    tested(facts, expr, message, text, positive)
 }
 
 /// A finding that `expr` tests what the call `text` returns, or the opposite.
-/// A `!` before `expr` and one that it would need cancel out.
+/// A `!` before `expr` and one that it would need cancel out. No `!` can be
+/// written before a section.
 pub(super) fn tested(
     facts: &Facts<'_>,
     expr: ExprId,
     message: String,
     text: String,
     positive: bool,
-) -> Finding {
+) -> Option<Finding> {
     if positive {
-        return facts.replaced(expr, message, text, Level::Postfix);
+        return Some(facts.replaced(expr, message, text, Level::Postfix));
     }
     match facts.negation(expr) {
-        Some(negation) => facts.replaced(negation, message, text, Level::Postfix),
-        None => facts.replaced(expr, message, format!("!{text}"), Level::Prefix),
+        Some(negation) => Some(facts.replaced(negation, message, text, Level::Postfix)),
+        None if facts.begins_section(expr) => None,
+        None => Some(facts.replaced(expr, message, format!("!{text}"), Level::Prefix)),
     }
 }
 
@@ -325,7 +327,7 @@ fn absent(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let list = facts.until(facts.span(expr), all.name.0);
     let message = "this `all` has a method of its own".to_owned();
     let contains = format!("{list}contains({element})");
-    Some(tested(facts, expr, message, contains, false))
+    tested(facts, expr, message, contains, false)
 }
 
 /// `!xs.any(|x| !p(x))` is `xs.all(p)`.
@@ -424,7 +426,11 @@ fn collected(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let list = facts.text(fold.receiver);
     let value = added(facts, body, set, "Set.insert")
         .or_else(|| added(facts, body, set, "SortedSet.insert"))?;
-    if facts.called(expr)? != "List.fold" || facts.reads(value, set) || list.contains('\n') {
+    if facts.called(expr)? != "List.fold"
+        || facts.begins_section(expr)
+        || facts.reads(value, set)
+        || list.contains('\n')
+    {
         return None;
     }
     let text = if facts.text(value) == tree[element].span().text(facts.source) {

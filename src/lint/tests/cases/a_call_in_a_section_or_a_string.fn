@@ -1,0 +1,54 @@
+import faun {Set}
+
+export {
+  asleep, blank, counted, emptied, found, held, joined, longest, members, paired, plain,
+  shown, small, tagged, totals,
+}
+
+# In a section.
+joined : List(List(List(Nat))) -> List(List(Nat))
+joined(rows) -> rows.map(.map(.reverse()).flatten())
+
+small : List(List(Nat)) -> List(Bool)
+small(rows) -> rows.map(.drop_if(|n| n < 10).is_empty())
+
+totals : List(List(Nat)) -> List(Nat)
+totals(rows) -> rows.map(.fold(0, |total, n| total + n))
+
+paired : (List(List(Nat)), List(Nat)) -> List(List(Nat))
+paired(rows, ns) -> rows.map(.zip(ns).map(|(a, b)| a * b))
+
+held : (List(List(Nat)), Nat) -> List(List(Nat))
+held(rows, n) -> rows.map(.concat([n]))
+
+# In a string.
+shown : List(U8) -> Str
+shown(bytes) -> "a sum of ${bytes.fold(0, |total, byte| total + byte.to_nat())}"
+
+counted : List(Nat) -> Str
+counted(ns) -> "${ns.keep_if(|n| n < 10).size()} are small"
+
+blank : Str -> Str
+blank(name) -> "it is ${name.size() == 0}, and ${!(name.size() == 1)}"
+
+asleep : Bool -> Str
+asleep(awake) -> "asleep: ${awake.not()}"
+
+longest : List(Nat) -> Str
+longest(ns) -> "${ns.sort().last()}"
+
+# No `!` can be written before a section, and a list of one has no name in one.
+emptied : List(List(Nat)) -> List(Bool)
+emptied(rows) -> rows.map(.keep_if(|n| n < 10).is_empty())
+
+found : (List(List(Nat)), Nat) -> List(Bool)
+found(rows, wanted) -> rows.map(.all(|n| n != wanted))
+
+members : List(List(Nat)) -> List(Set(Nat))
+members(rows) -> rows.map(.fold(Set.empty, |seen, n| seen.insert(n)))
+
+tagged : List(Str) -> List(Str)
+tagged(names) -> names.map(.concat(": ").concat("a"))
+
+plain : List(Nat) -> Str
+plain(ns) -> "${ns.map(.to_int())} and ${ns.size()}"
