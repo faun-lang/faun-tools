@@ -13,6 +13,7 @@ mod diagnostics;
 mod hints;
 mod hover;
 mod labels;
+mod memory;
 mod navigation;
 mod packages;
 mod paths;

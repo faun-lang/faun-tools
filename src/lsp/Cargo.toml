@@ -7,13 +7,19 @@ description = "The Faun language server"
 
 [dependencies]
 bpaf.workspace = true
+faun-aarch64.workspace = true
+faun-armv6m.workspace = true
 faun-command.workspace = true
 faun-driver.workspace = true
 faun-fetch.workspace = true
 faun-fmt.workspace = true
 faun-frontend.workspace = true
 faun-lint.workspace = true
+faun-machine.workspace = true
+faun-mos6502.workspace = true
 faun-syntax.workspace = true
+faun-wasm32.workspace = true
+faun-x86-64.workspace = true
 rustc-hash.workspace = true
 serde_json.workspace = true
 

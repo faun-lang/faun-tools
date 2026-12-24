@@ -158,8 +158,11 @@ largest(shapes) -> shapes.fold(0, |most, shape| most.max(shape.size()))
 #[test]
 fn hover_shows_types_and_comments() {
     let mut client = Client::new();
-    client.open("lib.fn", LIBRARY);
-    let mut hover = |code: &str, index| client.hover("lib.fn", at(LIBRARY, code, index));
+    // With an error it is not compiled, which would add its memory tags.
+    let text = &format!("{LIBRARY}\nexpect \"\"\n");
+    client.open("lib.fn", text);
+    assert!(!client.diagnostics("lib.fn").is_empty());
+    let mut hover = |code: &str, index| client.hover("lib.fn", at(text, code, index));
     assert_eq!(
         hover("size()", 0),
         "```faun\nsize : Shape -> Nat\n```\n\nHow many cells it covers."

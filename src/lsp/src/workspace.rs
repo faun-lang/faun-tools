@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use faun_frontend::diagnostic::Location;
 use faun_frontend::packages::{OpenFiles, Packages, resolve_open};
+use faun_frontend::source::{SourceId, Sources};
 use faun_frontend::survey::{survey, survey_labels};
 use faun_frontend::{
     Diagnostic, ModuleId, Platform, built_in_shown, check_package_using, standard_path,
@@ -30,7 +31,7 @@ const BUILT_IN: &str = "<faun>";
 
 /// The folder a diagnostic shows the standard library's modules in, wherever
 /// they are.
-const SHOWN: &str = "faun";
+pub(crate) const SHOWN: &str = "faun";
 
 /// A survey blanks this many imports or definitions that keep a package from
 /// loading before it gives up.
@@ -70,6 +71,9 @@ pub(crate) struct Checked {
     /// The error, or else the warnings.
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) lints: Vec<Lint>,
+    /// What the package's files have, unless there is an error. The standard
+    /// library's are left out.
+    pub(crate) files: Option<OpenFiles>,
 }
 
 pub(crate) struct Workspace {
@@ -82,7 +86,7 @@ pub(crate) struct Workspace {
     /// The folders of the packages that a URL names.
     downloaded: BTreeSet<PathBuf>,
     /// Counts what could change an analysis.
-    edits: u64,
+    pub(crate) edits: u64,
 }
 
 /// An open file, in the last survey of its package.
@@ -477,7 +481,7 @@ impl Workspace {
         None
     }
 
-    fn resolve(&mut self, root: &Path, open: OpenFiles) -> Result<Packages, Diagnostic> {
+    pub(crate) fn resolve(&mut self, root: &Path, open: OpenFiles) -> Result<Packages, Diagnostic> {
         let packages = resolve_open(root, &mut *self.options.fetch, open)?;
         let urls = packages.tree.iter();
         let roots = urls.filter_map(|used| packages.root(&used.written)?.parent());
@@ -504,8 +508,15 @@ impl Workspace {
             let packages = self.resolve(root, open)?;
             check(root, &self.options.platform, packages, &mut lints)
         })?;
-        let diagnostics = checked.unwrap_or_else(|error| vec![error]);
-        Some(Checked { diagnostics, lints })
+        let (diagnostics, files) = match checked {
+            Ok((warnings, files)) => (warnings, Some(files)),
+            Err(error) => (vec![error], None),
+        };
+        Some(Checked {
+            diagnostics,
+            lints,
+            files,
+        })
     }
 }
 
@@ -532,17 +543,27 @@ impl Opened<'_> {
 }
 
 /// Does what `faun check` does, and lints the package if its types are right.
-/// Returns its warnings.
+/// Returns its warnings, and what its files have.
 fn check(
     root: &Path,
     platform: &Platform,
     packages: Packages,
     lints: &mut Vec<Lint>,
-) -> Result<Vec<Diagnostic>, Diagnostic> {
+) -> Result<(Vec<Diagnostic>, OpenFiles), Diagnostic> {
     let resolved = faun_frontend::resolve_package(root, platform, packages)?;
+    let files = files_of(&resolved.context().sources);
     let checked = faun_frontend::check_resolved(resolved)?;
     *lints = caught(|| faun_lint::lint(&checked)).unwrap_or_default();
-    Ok(faun_frontend::lower_checked(checked, platform)?.warnings)
+    let lowered = faun_frontend::lower_checked(checked, platform)?;
+    Ok((lowered.warnings, files))
+}
+
+fn files_of(sources: &Sources) -> OpenFiles {
+    let sources = (0..).map_while(|index| sources.get(SourceId::new(index)));
+    sources
+        .filter(|source| !source.name().starts_with(SHOWN))
+        .map(|source| (paths::canonical(source.name()), source.text().to_owned()))
+        .collect()
 }
 
 fn blank_error(open: &mut OpenFiles, location: &Location) -> bool {

@@ -44,7 +44,7 @@
             cp ${pkgs.writeText "Cargo.lock" lockByPath} Cargo.lock
             sed -Ei 's|^faun-(.*) = \{ git = "${url}" \}|faun-\1 = { path = "${faun}/src/\1" }|' Cargo.toml
             # The targets have a folder of their own.
-            sed -i 's|"${faun}/src/wasm32"|"${faun}/src/targets/wasm32"|' Cargo.toml
+            sed -Ei 's#/src/(aarch64|armv6m|mos6502|wasm32|x86-64)"#/src/targets/\1"#' Cargo.toml
           '';
           # zstd-sys links the system's zstd, which it finds by pkg-config.
           nativeBuildInputs = [ pkgs.pkg-config ];

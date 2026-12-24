@@ -7,7 +7,7 @@ use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use faun_frontend::packages::{Fetch, PackageUrl};
 use faun_frontend::{Diagnostic, Platform};
@@ -235,6 +235,21 @@ impl Client {
             .as_str()
             .unwrap_or_default()
             .to_owned()
+    }
+
+    /// What hover shows once the program is compiled, which tells of memory.
+    pub(crate) fn hover_with_tags(&mut self, name: &str, place: Place<'_>) -> String {
+        let asked = Instant::now();
+        while asked.elapsed() < HUNG {
+            let shown = self.hover(name, place);
+            let (_, said) = shown.split_once("\n```").unwrap();
+            if said.contains('`') {
+                return shown;
+            }
+            // The server waits for quiet before it checks and compiles.
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        panic!("no tags for {}", place.code);
     }
 
     pub(crate) fn shut_down(mut self) {

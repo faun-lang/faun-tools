@@ -4,5 +4,6 @@ mod client;
 mod command;
 mod features;
 mod labels;
+mod memory;
 mod packages;
 mod unfinished;

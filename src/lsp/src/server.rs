@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::completion::Offered;
 use crate::diagnostics::{FIX_ALL, Published, QUICK_FIX};
+use crate::memory::Memories;
 use crate::paths::path_of;
 use crate::protocol::{
     CANCELLED, Failure, INTERNAL_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, NOT_INITIALIZED,
@@ -52,6 +53,7 @@ pub fn serve(
         waiting: VecDeque::new(),
         workspace: Workspace::new(options),
         published: Published::default(),
+        memories: Memories::default(),
         offered: Offered::default(),
         unchecked: Vec::new(),
         is_changed: false,
@@ -74,6 +76,7 @@ struct Server<W> {
     waiting: VecDeque<Value>,
     workspace: Workspace,
     published: Published,
+    memories: Memories,
     offered: Offered,
     /// The packages to check once the user stops typing.
     unchecked: Vec<PathBuf>,
@@ -103,20 +106,26 @@ impl<W: Write> Server<W> {
         }
     }
 
-    /// The next message, checking packages while there is none. None once
-    /// the editor is gone.
+    /// The next message, checking packages while there is none, and then
+    /// having them compiled. None once the editor is gone.
     fn next(&mut self) -> io::Result<Option<Value>> {
         loop {
             self.waiting.extend(self.incoming.try_iter());
             if let Some(message) = self.waiting.pop_front() {
                 return Ok(Some(message));
             }
-            if !self.is_changed {
+            let quiet = if self.is_changed {
+                Some(QUIET)
+            } else {
+                self.memories.next()
+            };
+            let Some(quiet) = quiet else {
                 return Ok(self.incoming.recv().ok());
-            }
-            match self.incoming.recv_timeout(QUIET) {
+            };
+            match self.incoming.recv_timeout(quiet) {
                 Ok(message) => return Ok(Some(message)),
-                Err(RecvTimeoutError::Timeout) => self.check_next()?,
+                Err(RecvTimeoutError::Timeout) if self.is_changed => self.check_next()?,
+                Err(RecvTimeoutError::Timeout) => self.memories.compile(&mut self.workspace),
                 Err(RecvTimeoutError::Disconnected) => return Ok(None),
             }
         }
@@ -125,7 +134,7 @@ impl<W: Write> Server<W> {
     fn check_next(&mut self) -> io::Result<()> {
         if !self.unchecked.is_empty() {
             let root = self.unchecked.remove(0);
-            self.published.check(&mut self.workspace, &root);
+            self.check(&root);
         }
         self.is_changed = !self.unchecked.is_empty();
         for parameters in self.published.publish(&self.workspace) {
@@ -133,6 +142,11 @@ impl<W: Write> Server<W> {
             write(&mut self.output, &message)?;
         }
         Ok(())
+    }
+
+    fn check(&mut self, root: &Path) {
+        let files = self.published.check(&mut self.workspace, root);
+        self.memories.checked(root, self.workspace.edits, files);
     }
 
     fn receive(&mut self, message: &Value) -> io::Result<()> {
@@ -194,6 +208,7 @@ impl<W: Write> Server<W> {
                 let changes = parameters["contentChanges"].as_array();
                 let changes = changes.map_or(&[][..], Vec::as_slice);
                 self.workspace.edit(&path, changes, version);
+                self.memories.edited();
             }
             ("textDocument/didClose", Some(path)) => self.workspace.close(&path),
             ("textDocument/didSave" | "workspace/didChangeWatchedFiles", _) => {
@@ -203,6 +218,7 @@ impl<W: Write> Server<W> {
         }
         self.unchecked = self.workspace.open_roots();
         self.published.retain(&self.unchecked);
+        self.memories.retain(&self.unchecked);
         if let Some(path) = document["uri"].as_str().and_then(path_of) {
             // The package being written is checked before the others.
             let own = self.workspace.root_of(&path);
@@ -253,7 +269,7 @@ impl<W: Write> Server<W> {
         let root = self.workspace.root_of(path);
         if let Some(waiting) = self.unchecked.iter().position(|package| *package == root) {
             self.unchecked.remove(waiting);
-            self.published.check(&mut self.workspace, &root);
+            self.check(&root);
         }
         let text = &self.workspace.documents[path].text;
         self.published.actions(&root, path, text, parameters)
@@ -303,7 +319,8 @@ impl<W: Write> Server<W> {
 
     fn hover(&mut self, path: &Path, position: &Value) -> Option<Value> {
         let offset = self.workspace.opened(path)?.offset(position)?;
-        hover::hover(&mut self.workspace, path, offset)
+        let tags = self.memories.tags(&mut self.workspace, path);
+        hover::hover(&mut self.workspace, path, offset, tags)
     }
 
     fn reply_from_survey(&mut self, method: &str, path: &Path, parameters: &Value) -> Reply {

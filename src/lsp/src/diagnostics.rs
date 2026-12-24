@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use faun_frontend::Diagnostic;
 use faun_frontend::diagnostic::{Label, Location, Severity};
+use faun_frontend::packages::OpenFiles;
 use faun_lint::{Fix, Lint};
 use rustc_hash::FxHashMap as HashMap;
 use serde_json::{Value, json};
@@ -52,9 +53,9 @@ impl Fixable {
 }
 
 impl Published {
-    /// Checks the package at `root`. A compiler that panics leaves what it
-    /// said before.
-    pub(crate) fn check(&mut self, workspace: &mut Workspace, root: &Path) {
+    /// Checks the package at `root`, and returns what its files have if there
+    /// is no error. A compiler that panics leaves what it said before.
+    pub(crate) fn check(&mut self, workspace: &mut Workspace, root: &Path) -> Option<OpenFiles> {
         let unsaved = workspace.unsaved();
         let Some(checked) = workspace.check(root, unsaved) else {
             // The fixes are of a text that may have changed.
@@ -62,7 +63,7 @@ impl Published {
             files
                 .flat_map(HashMap::values_mut)
                 .for_each(|found| found.fixable.clear());
-            return;
+            return None;
         };
         let mut files: HashMap<PathBuf, Found> = HashMap::default();
         for diagnostic in checked.diagnostics.iter().flat_map(with_related) {
@@ -84,6 +85,7 @@ impl Published {
             }
         }
         self.packages.insert(root.to_owned(), files);
+        checked.files
     }
 
     /// The fixes that the last check of the package at `root` found for the
