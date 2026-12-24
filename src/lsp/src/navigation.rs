@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use faun_frontend::ModuleId;
 use faun_frontend::check::{Surveyed, Ty, View};
 use faun_frontend::survey::DeclaredKind;
 use faun_frontend::uses::{Meaning, Use};
+use faun_frontend::{ModuleId, Symbol};
 use faun_syntax::Span;
+use faun_syntax::ast::{DataRepresentation, Item, Type};
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
@@ -62,12 +63,53 @@ fn unnamed(analysis: &Analysis, module: ModuleId, offset: usize) -> Option<(Span
     is_line.then(|| (typed.span, written(analysis, typed.ty), String::new()))
 }
 
-/// Where `meaning` is written first: its signature, if it has one.
+/// Where the name at `offset` is declared.
 pub(crate) fn definition(
     analysis: &Analysis,
     module: ModuleId,
-    meaning: Meaning,
+    offset: usize,
 ) -> Option<Within<Span>> {
+    let Use { span, meaning } = analysis.use_at(module, offset)?;
+    match meaning {
+        Meaning::Field(name) => field(analysis, analysis.receiver(module, span)?, name),
+        _ => first_written(analysis, module, meaning),
+    }
+}
+
+/// Where the declared type `owner` lists its field `name`. The type of a plain
+/// record is written wherever it is used, so its fields have no one place.
+fn field(analysis: &Analysis, owner: Ty, name: Symbol) -> Option<Within<Span>> {
+    let survey = &analysis.survey;
+    let declarations = analysis.declarations(Meaning::Type(Surveyed::named(owner)?));
+    let Within { module, at } = *declarations.first()?;
+    let syntax = survey.syntax(module);
+    let data = syntax.items.iter().find_map(|item| match item {
+        Item::Data(data) if data.span == at.item => Some(data),
+        _ => None,
+    })?;
+    let tree = &syntax.tree;
+    let wrapped = match data.representation {
+        DataRepresentation::Wrapper(wrapped) => wrapped,
+        DataRepresentation::Sum(constructors) => match tree[constructors] {
+            [only] => *tree[only.fields].first()?,
+            _ => return None,
+        },
+    };
+    let Type::Record { fields, .. } = tree[wrapped] else {
+        return None;
+    };
+    let source = survey.source(module).text();
+    let name = survey.context.symbols.text(name);
+    let mut fields = tree[fields].iter();
+    let field = fields.find(|field| field.name.text(source) == name)?;
+    Some(Within {
+        module,
+        at: field.name.0,
+    })
+}
+
+/// Where `meaning` is written first: its signature, if it has one.
+fn first_written(analysis: &Analysis, module: ModuleId, meaning: Meaning) -> Option<Within<Span>> {
     match meaning {
         Meaning::Local(bound) => Some(Within { module, at: bound }),
         Meaning::Module(module) => Some(Within {
@@ -98,7 +140,7 @@ pub(crate) fn type_definition(
         Some(Use {
             meaning: meaning @ Meaning::Type(_),
             ..
-        }) => return definition(analysis, module, meaning),
+        }) => return first_written(analysis, module, meaning),
         Some(Use {
             meaning: Meaning::Local(bound),
             ..
@@ -118,7 +160,7 @@ pub(crate) fn type_definition(
         View::Function(_, result) => result,
         _ => ty,
     };
-    definition(analysis, module, Meaning::Type(Surveyed::named(ty)?))
+    first_written(analysis, module, Meaning::Type(Surveyed::named(ty)?))
 }
 
 /// Every place that means what is at `offset`, in each package that can use it.

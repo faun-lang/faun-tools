@@ -252,6 +252,42 @@ five = area(4) + one
 }
 
 #[test]
+fn a_field_is_followed_to_its_type() {
+    let mut client = Client::new();
+    let shapes = "export {Point.*, Line.*, Either.*}
+
+Point : {across : Nat, down : Nat}
+
+Line : [Line({from : Point, to : Point})]
+
+Either : [Left({across : Nat}), Right]
+";
+    client.write("shapes.fn", shapes);
+    let main = "import shapes {Point, Line}
+
+export {size, moved}
+
+size : (Line, {down : Nat}) -> Nat
+size(line, plain) -> line.to.across + plain.down
+
+moved : List(Point) -> List(Nat)
+moved(points) -> points.map(|point| point.down + 1)
+";
+    client.open("main.fn", main);
+    assert_eq!(client.diagnostics("main.fn"), [Value::Null; 0]);
+    for (code, line) in [("to.across", 4), ("across +", 2), ("down + 1", 2)] {
+        let found = client.at("definition", "main.fn", at(main, code, 0));
+        assert_eq!(found["uri"], client.uri("shapes.fn"), "{code}");
+        assert_eq!(found["range"]["start"]["line"], line, "{code}");
+        let name = covered(shapes, &found["range"]);
+        assert!(code.starts_with(name), "{code}: {name}");
+    }
+    // The type of a plain record has no declaration.
+    let found = client.at("definition", "main.fn", at(main, "down\n", 0));
+    assert_eq!(found, Value::Null);
+}
+
+#[test]
 fn the_standard_library_can_be_opened() {
     let mut client = Client::new();
     let text = "f(x) -> [x].size()\n";

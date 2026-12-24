@@ -374,9 +374,7 @@ fn reply_at(opened: &Opened<'_>, method: &str, offset: usize) -> Result<Option<V
     Ok(match method {
         "textDocument/hover" => navigation::hover(opened, offset),
         "textDocument/definition" | "textDocument/declaration" => {
-            let found = analysis.use_at(module, offset);
-            let found =
-                found.and_then(|found| navigation::definition(analysis, module, found.meaning));
+            let found = navigation::definition(analysis, module, offset);
             found.and_then(|at| opened.location(at))
         }
         "textDocument/typeDefinition" => {
