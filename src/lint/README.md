@@ -17,6 +17,7 @@ the formatter's.
 | `named_operator`       | `test.not()`, `Nat.shift_left(1, n)`                  | `!test`, `1 << n`                 | an operator is read faster             |
 | `literal_alternatives` | `k == 0 \| k == 4 \| k == 9`                          | `k is (0 \| 4 \| 9)`              | the value is named once                |
 | `range_test`           | `n >= 1 & n <= 9`                                     | `n is 1..9`                       | the two ends stand side by side        |
+| `same_result`          | `f(23) -> Busy`, then `f(24) -> Busy`                 | `f(23 \| 24) -> Busy`             | the result is written once             |
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
@@ -49,5 +50,8 @@ however alike they look.
 `xs.keep_if(p).first()` and `xs.find(p)` have different errors, so it needs an
 `ok_or` or a test that drops the error. Of equal keys, `sort_on(k).last()` is
 the last and `max_on(k)` the first.
+
+`same_result` joins cases only where the function then has that result once, so
+a table in order stays in order.
 
 [style]: https://github.com/faun-lang/faun/blob/main/docs/STYLE.md

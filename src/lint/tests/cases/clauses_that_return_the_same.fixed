@@ -1,0 +1,84 @@
+export {area, busy, day, exponent, grown, kind, open_error, rooted, sign, sized, vowel, weight}
+
+Shape : [Dot, Line, Square(Nat), Circle(Nat), Text(Str), Box({width: Nat, height: Nat})]
+
+busy : Nat -> [Busy, Full, Other(Nat)]
+busy(23 | 24) -> Busy
+busy(28) -> Full
+busy(code) -> Other(code)
+
+vowel : Str -> Bool
+vowel("a" | "e" | "i") -> True
+vowel(_) -> False
+
+# The names are the same, and of one type.
+sized : Shape -> Nat
+sized(Square(side) | Circle(side)) -> side * 4
+sized(_) -> 0
+
+exponent : (List(U8), Bool) -> Result(Nat, [Malformed])
+exponent(['e' | 'E', *rest], signed) ->
+  Nat.from_utf8(if signed then rest.drop(1) else rest).set_error(Malformed)
+exponent(_, _) -> Error(Malformed)
+
+day : (Nat, Nat) -> Str
+day(at, month) -> (at, month) is (
+  (n is (1 | 2), 2) then "${n} is early"
+  (_, 1 | 2 | 12) then "cold"
+  _ then "warm"
+)
+
+# Joining leaves `Denied` in two places.
+open_error : Nat -> [Denied, Missing, Other(Nat)]
+open_error(1) -> Denied
+open_error(2) -> Missing
+open_error(9) -> Denied
+open_error(13) -> Denied
+open_error(code) -> Other(code)
+
+# Two shapes, and a comment on one of them.
+rooted : List(U8) -> Bool
+rooted([]) -> False
+rooted(['~']) -> False
+rooted(['/', *]) -> True
+# A drive.
+rooted([_, ':', *]) -> True
+rooted(_) -> False
+
+kind : Shape -> Str
+kind(Dot) -> "flat"
+# It has a length.
+kind(Line) -> "flat"
+kind(_) -> "solid"
+
+# A guard, two parameters, and a name of two types.
+sign : (Int, Int) -> Int
+sign(0, _) if True then 0
+sign(1, _) -> 0
+sign(2, 3) -> 5
+sign(3, 2) -> 5
+sign(a, _) -> a
+
+area : Shape -> Str
+area(Square(n)) -> "of ${n}"
+area(Text(n)) -> "of ${n}"
+area(_) -> "none"
+
+# `_` matches what `1` does, and lines this long are clearer apart.
+grown : Shape -> Nat
+grown(Square(1)) -> 0
+grown(Square(_)) -> 0
+grown(Box({width: 1, height})) -> height
+grown(Box({width, height: 1})) -> width
+grown(_) -> 9
+
+weight : Result(Nat, [Unweighed, UnknownMaterialInTheCatalogue, NotOnTheScalesYet]) -> Result(Nat, Str)
+weight(Error(UnknownMaterialInTheCatalogue)) -> Error("this has no weight yet")
+weight(Error(NotOnTheScalesYet)) -> Error("this has no weight yet")
+weight(Error(Unweighed)) -> Error("this has no weight yet")
+weight(Ok(n)) -> Ok(n)
+
+expect busy(24) == Busy & busy(28) == Full
+expect sized(Circle(2)) == 8
+expect exponent(['E', '1'], False) == Ok(1) & exponent(['e', '+', '2'], True) == Ok(2)
+expect day(2, 2) == "2 is early" & day(3, 12) == "cold" & day(3, 2) == "cold"

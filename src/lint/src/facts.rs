@@ -399,6 +399,14 @@ impl<'a> Facts<'a> {
         (before, after.unwrap_or_default())
     }
 
+    /// Whether `text`, in the place of `at`, is on one line that is not too
+    /// long.
+    pub(crate) fn fits(&self, at: Span, text: &str) -> bool {
+        let (before, after) = self.line(at);
+        let width = [before, text, after].map(|part| part.chars().count());
+        !text.contains('\n') && width.iter().sum::<usize>() <= COLUMNS
+    }
+
     /// `parts` in brackets at `at`, on one line if they fit.
     pub(crate) fn laid_out(&self, at: Span, open: &str, parts: &[String], close: &str) -> String {
         let before = self.before(at);

@@ -1,0 +1,50 @@
+lint: these 2 clauses differ in one pattern and return the same
+ --> clauses_that_return_the_same.fn:6:1
+  |
+6 | busy(23) -> Busy
+  | ^^^^^^^^^^^^^^^^
+  |
+  = help: write one, with `23 | 24`
+
+lint: these 3 clauses differ in one pattern and return the same
+  --> clauses_that_return_the_same.fn:12:1
+   |
+12 | vowel("a") -> True
+   | ^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `"a" | "e" | "i"`
+
+lint: these 2 clauses differ in one pattern and return the same
+  --> clauses_that_return_the_same.fn:19:1
+   |
+19 | sized(Square(side)) -> side * 4
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `Square(side) | Circle(side)`
+
+lint: these 2 clauses differ in one pattern and return the same
+  --> clauses_that_return_the_same.fn:24:1
+   |
+24 | exponent(['e', *rest], signed) ->
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `'e' | 'E'`
+
+lint: these 2 arms differ in one pattern and return the same
+  --> clauses_that_return_the_same.fn:32:3
+   |
+32 |   (n is 1, 2) then "${n} is early"
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `(1 | 2)`
+
+lint: these 2 arms differ in one pattern and return the same
+  --> clauses_that_return_the_same.fn:34:3
+   |
+34 |   (_, 1 | 2) then "cold"
+   |   ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write one, with `1 | 2 | 12`
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix all

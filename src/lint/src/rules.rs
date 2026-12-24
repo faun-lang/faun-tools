@@ -4,6 +4,7 @@ mod booleans;
 mod branches;
 mod callbacks;
 mod chains;
+mod clauses;
 mod effects;
 mod library;
 mod names;
@@ -58,6 +59,9 @@ pub(crate) fn all(facts: &Facts<'_>) -> Vec<Lint> {
         lints: Vec::new(),
     };
     for (rule, finding) in names::all(facts) {
+        rules.add(rule, finding);
+    }
+    for (rule, finding) in clauses::all(facts) {
         rules.add(rule, finding);
     }
     for finding in successes::unread_success(facts) {
@@ -143,6 +147,9 @@ impl Visit for Rules<'_> {
             if let Some(finding) = rule(self.facts, expr) {
                 self.add(name, finding);
             }
+        }
+        for (rule, finding) in clauses::arms(self.facts, expr) {
+            self.add(rule, finding);
         }
         walk_expr(self, tree, expr);
     }

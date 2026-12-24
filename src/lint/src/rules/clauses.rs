@@ -1,0 +1,368 @@
+//! What a function's clauses, or the arms of a match, say of each other.
+
+use faun_frontend::ast::{
+    Arm, Clause, ExprId, ExprKind, Item, MethodItem, Pattern, PatternId, Results, Run, Span,
+};
+use faun_frontend::check::Ty;
+use faun_frontend::typed::ExprKind as TypedKind;
+
+use super::Finding;
+use crate::Edit;
+use crate::facts::Facts;
+
+/// Checks each function once.
+pub(super) fn all(facts: &Facts<'_>) -> Vec<(&'static str, Finding)> {
+    let mut found = Vec::new();
+    for group in groups(facts) {
+        let cases: Vec<_> = group.iter().map(|clause| Case::of(clause)).collect();
+        let joined = same_result(facts, &cases, "clauses").into_iter();
+        found.extend(joined.map(|finding| ("same_result", finding)));
+    }
+    found
+}
+
+/// The rules of [`all`] that the arms of a match are read by too.
+pub(super) fn arms(facts: &Facts<'_>, expr: ExprId) -> Vec<(&'static str, Finding)> {
+    let ExprKind::Match(_, arms) = facts.kind(expr) else {
+        return Vec::new();
+    };
+    let cases: Vec<_> = facts.tree()[arms]
+        .iter()
+        .map(|arm| Case::of_arm(facts, arm))
+        .collect();
+    let joined = same_result(facts, &cases, "arms").into_iter();
+    joined.map(|finding| ("same_result", finding)).collect()
+}
+
+/// The clauses of each function and method, in the order written.
+fn groups<'a>(facts: &Facts<'a>) -> Vec<Vec<&'a Clause>> {
+    let mut groups = Vec::new();
+    let clauses = facts.syntax.items.iter().map(|item| match item {
+        Item::Clause(clause) => Some(clause),
+        _ => None,
+    });
+    collect(facts, clauses, &mut groups);
+    for item in &facts.syntax.items {
+        if let Item::Data(data) = item {
+            let methods = facts.tree()[data.methods]
+                .iter()
+                .map(|method| match method {
+                    MethodItem::Clause(clause) => Some(clause),
+                    _ => None,
+                });
+            collect(facts, methods, &mut groups);
+        }
+    }
+    groups
+}
+
+fn collect<'a>(
+    facts: &Facts<'_>,
+    items: impl Iterator<Item = Option<&'a Clause>>,
+    groups: &mut Vec<Vec<&'a Clause>>,
+) {
+    let mut last = None;
+    for clause in items {
+        let name = clause.map(|clause| clause.name.text(facts.source));
+        if let Some(clause) = clause {
+            match groups.last_mut().filter(|_| last == name) {
+                Some(group) => group.push(clause),
+                None => groups.push(vec![clause]),
+            }
+        }
+        last = name;
+    }
+}
+
+/// A clause or an arm.
+struct Case {
+    span: Span,
+    patterns: Patterns,
+    results: Results,
+}
+
+/// A clause's parameters, or an arm's one pattern.
+#[derive(Clone, Copy)]
+enum Patterns {
+    Parameters(Run<PatternId>),
+    Arm(PatternId),
+}
+
+impl Case {
+    const fn of(clause: &Clause) -> Self {
+        Self {
+            span: clause.span,
+            patterns: Patterns::Parameters(clause.patterns),
+            results: clause.results,
+        }
+    }
+
+    fn of_arm(facts: &Facts<'_>, arm: &Arm) -> Self {
+        let span = facts.tree()[arm.pattern].span();
+        let last = facts.tree().branches(arm.results).last();
+        Self {
+            span: last.map_or(span, |branch| span.through(facts.span(branch.result))),
+            patterns: Patterns::Arm(arm.pattern),
+            results: arm.results,
+        }
+    }
+
+    fn patterns<'a>(&'a self, facts: &Facts<'a>) -> &'a [PatternId] {
+        match &self.patterns {
+            Patterns::Parameters(parameters) => &facts.tree()[*parameters],
+            Patterns::Arm(pattern) => std::slice::from_ref(pattern),
+        }
+    }
+
+    /// What it returns, where it has no guard.
+    fn result(&self) -> Option<ExprId> {
+        self.results
+            .otherwise
+            .filter(|_| self.results.guarded.is_empty())
+    }
+}
+
+/// `f(23) -> Busy`, then `f(24) -> Busy`, is `f(23 | 24) -> Busy`.
+fn same_result(facts: &Facts<'_>, cases: &[Case], kind: &str) -> Vec<Finding> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while from < cases.len() {
+        let run = run(facts, &cases[from..]);
+        let end = from + run.as_ref().map_or(1, |(_, count)| *count);
+        if let Some((path, _)) = run {
+            let joined = &cases[from..end];
+            // One that has to stay apart leaves its result in two places.
+            let mut others = cases[..from].iter().chain(&cases[end..]);
+            let is_whole = others.all(|other| {
+                joined
+                    .iter()
+                    .all(|case| difference(facts, case, other).is_none())
+            });
+            found.extend(is_whole.then(|| join(facts, joined, &path, kind)).flatten());
+        }
+        from = end;
+    }
+    found
+}
+
+/// How many cases at the start of `cases` differ only in one place, and where.
+fn run(facts: &Facts<'_>, cases: &[Case]) -> Option<(Vec<usize>, usize)> {
+    let (first, others) = cases.split_first()?;
+    let path = difference(facts, first, others.first()?)?;
+    let count = others
+        .iter()
+        .take_while(|other| difference(facts, first, other).as_ref() == Some(&path))
+        .count();
+    Some((path, count + 1))
+}
+
+/// `cases`, which differ in the pattern at `path`, as one.
+fn join(facts: &Facts<'_>, cases: &[Case], path: &[usize], kind: &str) -> Option<Finding> {
+    let (first, last) = (cases.first()?, cases.last()?);
+    let mut alternatives = Vec::new();
+    for case in cases {
+        alternatives.push(pattern_text(facts, at_path(facts, case, path)?));
+    }
+    let place = facts.tree()[at_path(facts, first, path)?].span();
+    let mut text = alternatives.join(" | ");
+    if is_aliased(facts, first, path) {
+        text = format!("({text})");
+    }
+    let span = first.span.through(last.span);
+    let has_comment = facts
+        .comments
+        .iter()
+        .any(|comment| span.start <= comment.start && comment.end <= span.end);
+    if has_comment || !facts.fits(place, &text) {
+        return None;
+    }
+    Some(Finding {
+        span,
+        message: format!(
+            "these {} {kind} differ in one pattern and return the same",
+            cases.len()
+        ),
+        help: format!("write one, with `{text}`"),
+        fix: Some(vec![
+            Edit { span: place, text },
+            Edit {
+                span: Span {
+                    start: first.span.end,
+                    end: last.span.end,
+                },
+                text: String::new(),
+            },
+        ]),
+    })
+}
+
+/// Whether `pattern` is a literal, a constructor, or several of them. Lists,
+/// tuples and records of two shapes are read more easily one to a line.
+fn is_word(facts: &Facts<'_>, pattern: PatternId) -> bool {
+    let tree = facts.tree();
+    match tree[tree.bare_pattern(pattern)] {
+        Pattern::Constructor { .. }
+        | Pattern::Number { .. }
+        | Pattern::Range { .. }
+        | Pattern::String { .. } => true,
+        Pattern::Or { alternatives, .. } => {
+            tree[alternatives].iter().all(|&part| is_word(facts, part))
+        }
+        _ => false,
+    }
+}
+
+/// Where the patterns of two cases without a guard differ, if they do in one
+/// place and return the same.
+fn difference(facts: &Facts<'_>, first: &Case, second: &Case) -> Option<Vec<usize>> {
+    let results = (first.result()?, second.result()?);
+    if facts.text(results.0) != facts.text(results.1) {
+        return None;
+    }
+    let mut path = Vec::new();
+    let (left, right) = differing(
+        facts,
+        first.patterns(facts),
+        second.patterns(facts),
+        &mut path,
+    )?;
+    let [names, others] = [left, right].map(|pattern| {
+        let mut names = names(facts, pattern);
+        names.sort_unstable();
+        names
+    });
+    let mut types = (Vec::new(), Vec::new());
+    read_types(facts, results.0, &names, &mut types.0)?;
+    read_types(facts, results.1, &names, &mut types.1)?;
+    let is_same = names == others && types.0 == types.1;
+    (is_same && is_word(facts, left) && is_word(facts, right)).then_some(path)
+}
+
+/// Collects the type of each of `names` where `expr` reads it, or returns
+/// nothing where one is not known.
+fn read_types(facts: &Facts<'_>, expr: ExprId, names: &[&str], found: &mut Vec<Ty>) -> Option<()> {
+    if names.iter().any(|name| facts.is_name(expr, name)) {
+        let read = facts.typed(expr)?;
+        found.push(match &read.kind {
+            TypedKind::Spliced { value, .. } => value.ty,
+            _ => read.ty,
+        });
+    }
+    let mut known = Some(());
+    facts.tree().for_each_child(expr, |child| {
+        known = known.and_then(|()| read_types(facts, child, names, found));
+    });
+    known
+}
+
+/// The one place where `left` and `right` differ.
+fn differing(
+    facts: &Facts<'_>,
+    left: &[PatternId],
+    right: &[PatternId],
+    path: &mut Vec<usize>,
+) -> Option<(PatternId, PatternId)> {
+    let tree = facts.tree();
+    let text = |pattern: PatternId| tree[pattern].span().text(facts.source);
+    if left.len() != right.len() {
+        return None;
+    }
+    let mut pairs = left
+        .iter()
+        .zip(right)
+        .enumerate()
+        .filter(|(_, (left, right))| text(**left) != text(**right));
+    let (at, (&left, &right)) = pairs.next()?;
+    if pairs.next().is_some() {
+        return None;
+    }
+    path.push(at);
+    let depth = path.len();
+    if is_same_shape(facts, left, right)
+        && let Some(inner) = differing(facts, &parts(facts, left), &parts(facts, right), path)
+    {
+        return Some(inner);
+    }
+    path.truncate(depth);
+    Some((left, right))
+}
+
+/// Whether two patterns differ only in the patterns inside them.
+fn is_same_shape(facts: &Facts<'_>, left: PatternId, right: PatternId) -> bool {
+    let tree = facts.tree();
+    let (left, right) = (tree[left], tree[right]);
+    let is_open = |pattern| match pattern {
+        Pattern::List { rest, .. } => rest.is_some(),
+        Pattern::Record { open, .. } => open,
+        _ => false,
+    };
+    std::mem::discriminant(&left) == std::mem::discriminant(&right)
+        && is_open(left) == is_open(right)
+        && own_names(facts, left) == own_names(facts, right)
+}
+
+/// The names that a pattern has apart from those inside it.
+fn own_names<'a>(facts: &Facts<'a>, pattern: Pattern) -> Vec<&'a str> {
+    let names = match pattern {
+        Pattern::Constructor {
+            qualifier, name, ..
+        } => qualifier.into_iter().chain([name]).collect(),
+        Pattern::As { name, .. } => vec![name],
+        Pattern::Record { fields, .. } => {
+            let fields = facts.tree()[fields].iter();
+            fields.map(|field| field.name).collect()
+        }
+        _ => Vec::new(),
+    };
+    names
+        .into_iter()
+        .map(|name| name.text(facts.source))
+        .collect()
+}
+
+fn parts(facts: &Facts<'_>, pattern: PatternId) -> Vec<PatternId> {
+    let mut parts = Vec::new();
+    facts
+        .tree()
+        .for_each_subpattern(pattern, |part| parts.push(part));
+    parts
+}
+
+fn at_path(facts: &Facts<'_>, case: &Case, path: &[usize]) -> Option<PatternId> {
+    let (&first, rest) = path.split_first()?;
+    let mut pattern = *case.patterns(facts).get(first)?;
+    for &at in rest {
+        pattern = *parts(facts, pattern).get(at)?;
+    }
+    Some(pattern)
+}
+
+/// Whether the pattern at `path` is all that a name is given to, as in
+/// `n is 1`, where alternatives need parentheses.
+fn is_aliased(facts: &Facts<'_>, case: &Case, path: &[usize]) -> bool {
+    path.split_last()
+        .and_then(|(_, outer)| at_path(facts, case, outer))
+        .is_some_and(|outer| matches!(facts.tree()[outer], Pattern::As { .. }))
+}
+
+/// `pattern` as an alternative, or as a parameter.
+fn pattern_text<'a>(facts: &Facts<'a>, pattern: PatternId) -> &'a str {
+    let tree = facts.tree();
+    tree[tree.bare_pattern(pattern)].span().text(facts.source)
+}
+
+/// The names that `pattern` binds.
+fn names<'a>(facts: &Facts<'a>, pattern: PatternId) -> Vec<&'a str> {
+    let mut found = Vec::new();
+    if let Pattern::Bind(name) | Pattern::As { name, .. } = facts.tree()[pattern] {
+        found.push(name.text(facts.source));
+    }
+    if let Pattern::Or { alternatives, .. } = facts.tree()[pattern] {
+        let first = facts.tree()[alternatives].first();
+        return first.map_or(found, |&first| names(facts, first));
+    }
+    for part in parts(facts, pattern) {
+        found.extend(names(facts, part));
+    }
+    found
+}
