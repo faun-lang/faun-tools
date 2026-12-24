@@ -51,11 +51,14 @@ fn distance(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let (a, b) = apart(facts, expr)?;
     // The distance of two `Int`s is a `Nat`.
     let ty = facts.ty(expr)?;
-    let is_int = matches!(ty.view(), View::Named(name, _) if facts.standard(name) == Some("Int"));
+    let View::Named(name, _) = ty.view() else {
+        return None;
+    };
+    let name = facts.standard(name)?;
     if !facts.is_integer(ty)
-        || is_int
+        || name == "Int"
         || facts.has_effect(expr)
-        || facts.is_inside(expr, "distance")
+        || facts.defines(expr, &format!("{name}.distance"), "distance")
         || matches!(facts.bare(a), ExprKind::Number(_))
     {
         return None;

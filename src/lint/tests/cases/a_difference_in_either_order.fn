@@ -1,7 +1,11 @@
-export {apart, away, clamped, drift, far, gap, larger, mixed, offset, spread, steps}
+export {apart, away, clamped, distance, drift, far, gap, larger, mixed, offset, spread, steps}
 
 apart : (Nat, Nat) -> Nat
 apart(a, b) -> if a > b then a - b else b - a
+
+# One that the library also has.
+distance : (Nat, Nat) -> Nat
+distance(a, b) -> if a >= b then a - b else b - a
 
 gap : (U8, U8) -> U8
 gap(low, high) -> if low <= high then high - low else low - high

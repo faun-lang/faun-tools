@@ -7,36 +7,44 @@ lint: this is how far apart two numbers are
   = help: write `a.distance(b)`
 
 lint: this is how far apart two numbers are
- --> a_difference_in_either_order.fn:7:19
+ --> a_difference_in_either_order.fn:8:19
   |
-7 | gap(low, high) -> if low <= high then high - low else low - high
-  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+8 | distance(a, b) -> if a >= b then a - b else b - a
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = help: write `low.distance(high)`
+  = help: write `a.distance(b)`
 
 lint: this is how far apart two numbers are
-  --> a_difference_in_either_order.fn:10:16
+  --> a_difference_in_either_order.fn:11:19
    |
-10 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
+11 | gap(low, high) -> if low <= high then high - low else low - high
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `low.distance(high)`
+
+lint: this is how far apart two numbers are
+  --> a_difference_in_either_order.fn:14:16
+   |
+14 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
    |                ^^^^^^^^^^^^^^^^^^^^^^^^^
    |
    = help: write `p.x.distance(q.x)`
 
 lint: this is how far apart two numbers are
-  --> a_difference_in_either_order.fn:10:45
+  --> a_difference_in_either_order.fn:14:45
    |
-10 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
+14 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
    |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^
    |
    = help: write `p.y.distance(q.y)`
 
 lint: this is how far apart two numbers are
-  --> a_difference_in_either_order.fn:13:21
+  --> a_difference_in_either_order.fn:17:21
    |
-13 | far(a, b, most) -> (if a < b then b - a else a - b) > most
+17 | far(a, b, most) -> (if a < b then b - a else a - b) > most
    |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
    = help: write `a.distance(b)`
 
-error: the package has 5 lints
+error: the package has 6 lints
   = help: pass `--fix` to fix all

@@ -1,7 +1,11 @@
-export {apart, away, clamped, drift, far, gap, larger, mixed, offset, spread, steps}
+export {apart, away, clamped, distance, drift, far, gap, larger, mixed, offset, spread, steps}
 
 apart : (Nat, Nat) -> Nat
 apart(a, b) -> a.distance(b)
+
+# One that the library also has.
+distance : (Nat, Nat) -> Nat
+distance(a, b) -> a.distance(b)
 
 gap : (U8, U8) -> U8
 gap(low, high) -> low.distance(high)
