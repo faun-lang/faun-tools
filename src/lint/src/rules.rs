@@ -10,6 +10,7 @@ mod needless;
 mod records;
 mod results;
 mod strings;
+mod tests;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
 use faun_syntax::visit::{Visit, walk_clause, walk_expr, walk_item, walk_module, walk_pattern};
@@ -32,6 +33,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("boolean_comparison", booleans::boolean_comparison),
     ("boolean_choice", booleans::boolean_choice),
     ("named_operator", booleans::named_operator),
+    ("literal_alternatives", tests::literal_alternatives),
     ("needless_lambda", callbacks::needless_lambda),
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),

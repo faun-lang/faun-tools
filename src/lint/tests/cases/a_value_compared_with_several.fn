@@ -1,0 +1,29 @@
+export {Loud.*, blank, exact, loud, near, odd_ones, sign, vowel}
+
+vowel : U8 -> Bool
+vowel(c) -> c == 'a' | c == 'e' | c == 'i' | c == 'o' | c == 'u'
+
+blank : (List(U8), Nat) -> Bool
+blank(line, at) -> line.is_empty() | at.max(1) == 4 | at.max(1) == 8 | at.max(1) == 12
+
+sign : Int -> Bool
+sign(n) -> !(n == -1 | n == 0 | n == 1)
+
+# Two are few, and these compare several values or have an equality that no
+# pattern has.
+near : Nat -> Bool
+near(n) -> n == 1 | n == 2
+
+odd_ones : (Nat, Nat) -> Bool
+odd_ones(n, m) -> n == 1 | m == 3 | n == 5
+
+exact : F64 -> Bool
+exact(x) -> x == 0.0 | x == 1.0 | x == 2.0
+
+Loud : [Loud(Nat)].(
+  equals : (Loud, Loud) -> Bool
+  equals(Loud(a), Loud(b)) -> a % 10 == b % 10
+)
+
+loud : Loud -> Bool
+loud(n) -> n == Loud(1) | n == Loud(2) | n == Loud(3)

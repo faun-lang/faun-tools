@@ -1,0 +1,26 @@
+lint: `c` is compared 5 times
+ --> a_value_compared_with_several.fn:4:13
+  |
+4 | vowel(c) -> c == 'a' | c == 'e' | c == 'i' | c == 'o' | c == 'u'
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `c is ('a' | 'e' | 'i' | 'o' | 'u')`
+
+lint: `at.max(1)` is compared 3 times
+ --> a_value_compared_with_several.fn:7:38
+  |
+7 | blank(line, at) -> line.is_empty() | at.max(1) == 4 | at.max(1) == 8 | at.max(1) == 12
+  |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `at.max(1) is (4 | 8 | 12)`
+
+lint: `n` is compared 3 times
+  --> a_value_compared_with_several.fn:10:14
+   |
+10 | sign(n) -> !(n == -1 | n == 0 | n == 1)
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `n is (-1 | 0 | 1)`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all
