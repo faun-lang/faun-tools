@@ -74,6 +74,11 @@ fn is_text(facts: &Facts<'_>, ty: Ty) -> bool {
     Facts::is_named(ty, facts.checked.context.prelude.str_)
 }
 
+/// A splice shows a `Str` as it is, and a type not known here may be one.
+pub(super) fn may_be_text(facts: &Facts<'_>, ty: Ty) -> bool {
+    is_text(facts, ty) || matches!(ty.view(), View::Var(_) | View::Rigid(_))
+}
+
 fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     let ExprKind::Method { receiver, name, .. } = facts.kind(value) else {
         return None;
@@ -84,10 +89,7 @@ fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     let [inspected] = &parts[..] else {
         return None;
     };
-    // A `Str` is spliced as it is, and a type not known here may be one.
-    let is_quoted = is_text(facts, inspected.ty)
-        || matches!(inspected.ty.view(), View::Var(_) | View::Rigid(_));
-    (name.text(facts.source) == "inspect" && !is_quoted).then(|| Finding {
+    (name.text(facts.source) == "inspect" && !may_be_text(facts, inspected.ty)).then(|| Finding {
         span: name.0,
         message: "this splice calls `inspect` itself".to_owned(),
         help: "remove the call".to_owned(),

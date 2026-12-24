@@ -23,6 +23,7 @@ the formatter's.
 | `early_return`         | `if bad then Error(e) else ( … )`                     | `if bad return Error(e)`          | the lines that go on are not nested    |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
+| `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |
 | `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                     |
 | `needless_prefix`      | the methods `get_size`, `as_str`                      | `size`, `to_str`                  | [properties and conversions][style]    |

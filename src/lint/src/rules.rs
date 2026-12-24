@@ -8,6 +8,7 @@ mod names;
 mod needless;
 mod records;
 mod results;
+mod strings;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
 use faun_syntax::visit::{Visit, walk_clause, walk_expr, walk_item, walk_module, walk_pattern};
@@ -38,6 +39,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("early_return", branches::early_return),
     ("copied_fields", records::copied_fields),
     ("repeated_field", needless::repeated_field),
+    ("spliced_text", strings::spliced_text),
     ("needless_splice", needless::needless_splice),
     ("needless_parentheses", needless::needless_parentheses),
 ];

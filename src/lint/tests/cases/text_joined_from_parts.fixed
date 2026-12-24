@@ -1,0 +1,41 @@
+export {Shelf.*, bordered, counted, headed, labelled, listed, numbered, plural, priced, quoted, warned}
+
+Shelf : [Shelf({name: Str, books: List(Str)})].(
+  summary : Shelf -> Str
+  summary(Shelf(s)) -> "${s.name}: ${s.books.size()} books, ${s.books.join(s.name)}"
+)
+
+labelled : (Str, Str) -> Str
+labelled(name, value) -> "\"${name}\" = ${value}"
+
+numbered : (Nat, Str) -> Str
+numbered(n, line) -> "${n + 1}) ${line}"
+
+priced : (Nat, Nat) -> Str
+priced(dollars, cents) -> "$${dollars}.${cents}"
+
+warned : List(Str) -> List(Str)
+warned(names) -> names.map(|name| "no ${name}")
+
+# These would be too long, would have a string or calls within calls in a
+# splice, are text over several lines, or are a section.
+headed : (Str, Str, Str) -> Str
+headed(title, subtitle, author) -> title.concat(", or, as it is also known, ").concat(subtitle)
+  .concat(", which was written by ").concat(author)
+
+listed : List(Str) -> Str
+listed(names) -> "[".concat(names.join(", ")).concat("]")
+
+counted : List(Str) -> Str
+counted(names) -> "of ".concat(names.get(names.size().max(1)).ok_or(names.join(names.join(""))))
+
+quoted : Str -> Str
+quoted(name) -> "Usage: tool <FILE>\n"
+  .concat("Reads a file.\n")
+  .concat(name)
+
+bordered : (Str, Str) -> Str
+bordered(a, b) -> a.concat(b)
+
+plural : List(Str) -> List(Str)
+plural(words) -> words.map(.concat("s"))

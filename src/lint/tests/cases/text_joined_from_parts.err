@@ -1,0 +1,50 @@
+lint: these joins are one string with splices
+ --> text_joined_from_parts.fn:5:24
+  |
+5 |   summary(Shelf(s)) -> s.name.concat(": ").concat(s.books.size().inspect())
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `"${s.name}: ${s.books.size()} books, ${s.books.join(s.name)}"`
+
+lint: these joins are one string with splices
+  --> text_joined_from_parts.fn:10:26
+   |
+10 | labelled(name, value) -> "\"".concat(name).concat("\" = ").concat(value)
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `"\"${name}\" = ${value}"`
+
+lint: these joins are one string with splices
+  --> text_joined_from_parts.fn:13:22
+   |
+13 | numbered(n, line) -> (n + 1).inspect().concat(") ").concat(line)
+   |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `"${n + 1}) ${line}"`
+
+lint: these joins are one string with splices
+  --> text_joined_from_parts.fn:16:27
+   |
+16 | priced(dollars, cents) -> "$".concat(dollars.inspect().concat(".").concat(cents.inspect()))
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `"$${dollars}.${cents}"`
+
+lint: these joins are one string with splices
+  --> text_joined_from_parts.fn:19:35
+   |
+19 | warned(names) -> names.map(|name| "no ".concat(name))
+   |                                   ^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `"no ${name}"`
+
+lint: this lambda only reads its argument
+  --> text_joined_from_parts.fn:42:28
+   |
+42 | plural(words) -> words.map(|word| word.concat("s"))
+   |                            ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write a section: `.concat("s")`
+
+error: the package has 6 lints
+  = help: pass `--fix` to fix all
