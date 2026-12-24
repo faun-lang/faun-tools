@@ -1,0 +1,52 @@
+export {counted, exported, launched, shown}
+
+# Both of these only check.
+fuelled : Nat -> Result(Nat, _)
+fuelled(fuel)
+  if fuel < 100 then Error(TooLittle(fuel))
+  else Ok(0)
+
+crewed : (List(Str), Nat) -> Result(Bool, _)
+crewed([], _) -> Ok(True)
+crewed([name, *names], seats) -> (
+  if seats == 0 return Error(NoSeat(name))
+  name.is_empty() is (
+    True then Error(NoName)
+    False then crewed(names, seats - 1)
+  )
+)
+
+launched : (List(Str), Nat) -> Result(Str, _)
+launched(crew, fuel) -> (
+  _ = fuelled(fuel)?
+  _ = crewed(crew, 3)?
+  Ok("up")
+)
+
+# These give a value that varies, that a caller reads, that is none, or that
+# another module may read.
+exported : Nat -> Result(Nat, _)
+exported(n) -> if n == 0 then Error(Zero) else Ok(0)
+
+even : Nat -> Result(Nat, _)
+even(n) -> if n % 2 == 0 then Ok(n / 2) else Error(Odd)
+
+small : Nat -> Result(Nat, _)
+small(n) -> if n < 10 then Ok(1) else Error(Large)
+
+positive : Nat -> Result({}, _)
+positive(n) -> if n > 0 then Ok({}) else Error(Zero)
+
+counted : Nat -> Result(Nat, _)
+counted(n) -> (
+  _ = even(n)?
+  _ = small(n)?
+  positive(n)?
+  Ok(small(n + 1)? + 1)
+)
+
+shown : Nat -> Result(Nat, _)
+shown(n) -> (
+  _ = exported(n)?
+  Ok(n)
+)

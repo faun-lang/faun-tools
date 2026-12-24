@@ -127,7 +127,7 @@ fn built_in(
             let ignores = tree[parameters]
                 .iter()
                 .all(|&parameter| matches!(tree[parameter], Pattern::Wild(_)));
-            (ignores && is_constant(facts, reason))
+            (ignores && facts.is_constant(reason))
                 .then(|| ("set_error", facts.text(reason).to_owned()))
         }
         _ => None,
@@ -270,7 +270,7 @@ fn is_read(facts: &Facts<'_>, expr: ExprId, list: ExprId, index: ExprId) -> bool
             facts.called(expr)? == "Result.ok_or" && facts.called(or.receiver)? == "List.get";
         let is_empty =
             matches!(facts.kind(*default), ExprKind::List(elements, None) if elements.is_empty());
-        Some(same && calls && (is_empty || is_constant(facts, *default)))
+        Some(same && calls && (is_empty || facts.is_constant(*default)))
     };
     read().unwrap_or(false)
 }
@@ -366,28 +366,6 @@ fn is_zero(facts: &Facts<'_>, expr: ExprId) -> bool {
     matches!(facts.kind(expr), ExprKind::Number(numeral)
         if numeral.kind != NumeralKind::Character
             && numeral.text(facts.source).bytes().all(|byte| matches!(byte, b'0' | b'.')))
-}
-
-fn is_constant(facts: &Facts<'_>, expr: ExprId) -> bool {
-    match facts.kind(expr) {
-        ExprKind::Name(_) | ExprKind::Number(_) => true,
-        ExprKind::Paren(inner) => is_constant(facts, inner),
-        ExprKind::Call(head, arguments) => {
-            matches!(facts.kind(head), ExprKind::Name(name) if name.is_capitalised(facts.source))
-                && facts.tree()[arguments]
-                    .iter()
-                    .all(|&argument| is_constant(facts, argument))
-        }
-        ExprKind::Record(fields) => facts.tree()[fields]
-            .iter()
-            .all(|field| is_constant(facts, field.value)),
-        ExprKind::String(_) => {
-            let mut constant = true;
-            facts.tree().for_each_child(expr, |_| constant = false);
-            constant
-        }
-        _ => false,
-    }
 }
 
 /// `xs.size() == 0` is `xs.is_empty()`.

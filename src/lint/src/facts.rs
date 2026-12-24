@@ -196,6 +196,14 @@ impl<'a> Facts<'a> {
                 })
     }
 
+    pub(crate) fn is_exported(&self, word: &str) -> bool {
+        self.syntax.items.iter().any(|item| {
+            matches!(item, Item::Exports(exports) if self.tree()[exports.exports]
+                .iter()
+                .any(|export| export.name.text(self.source) == word))
+        })
+    }
+
     fn is_signed(&self, word: &str) -> bool {
         let is_named = |name: Name| name.text(self.source) == word;
         self.syntax.items.iter().any(|item| {
@@ -212,15 +220,7 @@ impl<'a> Facts<'a> {
     /// Whether `expr`, a call of `called`, is where the same type defines
     /// `method`, which cannot call itself.
     pub(crate) fn defines(&self, expr: ExprId, called: &str, method: &str) -> bool {
-        let at = self.span(expr).start;
-        self.function(called).is_some()
-            && self
-                .outline
-                .clauses
-                .iter()
-                .rev()
-                .find(|clause| clause.0.start <= at)
-                .is_some_and(|clause| clause.text(self.source) == method)
+        self.function(called).is_some() && self.is_inside(expr, method)
     }
 
     pub(crate) fn is_name(&self, expr: ExprId, word: &str) -> bool {
@@ -236,6 +236,45 @@ impl<'a> Facts<'a> {
             }
         };
         test(expr) || self.tree().try_for_each_child(expr, inside).is_err()
+    }
+
+    pub(crate) fn is_constant(&self, expr: ExprId) -> bool {
+        match self.kind(expr) {
+            ExprKind::Name(_) | ExprKind::Number(_) => true,
+            ExprKind::Paren(inner) => self.is_constant(inner),
+            ExprKind::Call(head, arguments) => {
+                matches!(self.kind(head), ExprKind::Name(name) if name.is_capitalised(self.source))
+                    && self.tree()[arguments]
+                        .iter()
+                        .all(|&argument| self.is_constant(argument))
+            }
+            ExprKind::Record(fields) => self.tree()[fields]
+                .iter()
+                .all(|field| self.is_constant(field.value)),
+            ExprKind::String(_) => {
+                let mut constant = true;
+                self.tree().for_each_child(expr, |_| constant = false);
+                constant
+            }
+            _ => false,
+        }
+    }
+
+    /// Where `word` is read.
+    pub(crate) fn names(&self, word: &str) -> impl Iterator<Item = ExprId> {
+        let names = self.outline.names.iter().copied();
+        names.filter(move |&name| self.is_name(name, word))
+    }
+
+    /// Whether `expr` is in a clause named `word`.
+    pub(crate) fn is_inside(&self, expr: ExprId, word: &str) -> bool {
+        let at = self.span(expr).start;
+        self.outline
+            .clauses
+            .iter()
+            .rev()
+            .find(|clause| clause.0.start <= at)
+            .is_some_and(|clause| clause.text(self.source) == word)
     }
 
     /// The first expression in `expr` that passes `test`.
@@ -511,6 +550,7 @@ struct Outline {
     parents: HashMap<ExprId, ExprId>,
     /// In the order written.
     clauses: Vec<Name>,
+    names: Vec<ExprId>,
     pattern_parents: HashMap<PatternId, PatternId>,
     /// What each parameter is one of.
     parameters: HashMap<PatternId, Name>,
@@ -526,6 +566,9 @@ impl faun_syntax::visit::Visit for Outline {
     }
 
     fn expr(&mut self, tree: &Tree, expr: ExprId) {
+        if matches!(tree[expr].kind, ExprKind::Name(_)) {
+            self.names.push(expr);
+        }
         tree.for_each_child(expr, |child| {
             self.parents.insert(child, expr);
         });

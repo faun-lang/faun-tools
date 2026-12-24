@@ -1,0 +1,17 @@
+lint: every `Ok` of `fuelled` has `0`, which nothing reads
+ --> a_success_that_nothing_reads.fn:5:1
+  |
+5 | fuelled(fuel)
+  | ^^^^^^^
+  |
+  = help: return `Ok({})`, and callers can leave out the `_ =`
+
+lint: every `Ok` of `crewed` has `True`, which nothing reads
+  --> a_success_that_nothing_reads.fn:10:1
+   |
+10 | crewed([], _) -> Ok(True)
+   | ^^^^^^
+   |
+   = help: return `Ok({})`, and callers can leave out the `_ =`
+
+error: the package has 2 lints

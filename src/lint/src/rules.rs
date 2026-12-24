@@ -10,6 +10,7 @@ mod needless;
 mod records;
 mod results;
 mod strings;
+mod successes;
 mod tests;
 
 use faun_frontend::ast::{Clause, ExprId, Item, Pattern, PatternId, Span, Tree};
@@ -57,6 +58,9 @@ pub(crate) fn all(facts: &Facts<'_>) -> Vec<Lint> {
     };
     for (rule, finding) in names::all(facts) {
         rules.add(rule, finding);
+    }
+    for finding in successes::unread_success(facts) {
+        rules.add("unread_success", finding);
     }
     walk_module(&mut rules, facts.syntax);
     let mut lints = rules.lints;
