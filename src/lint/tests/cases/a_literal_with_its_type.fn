@@ -1,0 +1,75 @@
+export {
+  bit, counted, defaulted, either, half, held, kept, masked, mixed, narrow, offset,
+  pushed, room, tail, total, unsigned, widest,
+}
+
+# The program fixes the type.
+bit : Nat -> U64
+bit(n) -> U64.wrap(1) << n
+
+total : List(U64) -> U64
+total(words) -> words.fold(U64.zero, |sum, word| (sum ^ word) * 3)
+
+masked : U32 -> U32
+masked(word) -> word & U32.wrap(0xffff)
+
+offset : Bool -> Int
+offset(is_west) -> if is_west then Int.of_nat(5) else Int.zero
+
+half : List(F64) -> F64
+half(xs) -> xs.fold(F64.zero, |sum, x| sum + x / 2.0)
+
+pushed : (List(U8), Nat) -> List(U8)
+pushed(bytes, n) -> (
+  end = U8.wrap('\n')
+  bytes.append(end).concat(List.repeat(U8.wrap(0), n))
+)
+
+# One of the two has to say it.
+either : Nat -> Str
+either(n) -> (
+  words = [U64.wrap(1), U64.wrap(2)]
+  "${n} of ${words}"
+)
+
+# Nothing else does.
+defaulted : Nat -> Str
+defaulted(n) -> "${U8.wrap(200) + U8.wrap(100)} and ${n}"
+
+unsigned(n) -> n + U16.wrap(1)
+
+counted : Nat -> Nat
+counted(n) -> (
+  step = U32.wrap(7)
+  n + (step * step).to_nat()
+)
+
+# The value does not fit, or is no literal.
+narrow : U8 -> U8
+narrow(byte) -> byte + U8.wrap(256)
+
+widest : U8 -> U8
+widest(byte) -> byte ^ U8.wrap(-1)
+
+kept : (U64, Nat) -> U64
+kept(word, n) -> word + U64.wrap(n)
+
+# A method is found by the type of what it is called on.
+room : U8 -> U8
+room(byte) -> byte.max(U8.wrap(1).min(byte))
+
+# Each of these but one has its type from what is beside it.
+mixed : U64 -> List(U64)
+mixed(word) -> [word, U64.wrap(1), U64.wrap(2).rotate_left(3)]
+
+held : U64 -> Bool
+held(word) -> (
+  ones = List.repeat(U64.wrap(1), 3)
+  ones.contains(word)
+)
+
+tail : List(Nat) -> List(Int)
+tail(ns) -> [Int.of_nat(1), *ns.map(.to_int())]
+
+# This may show on purpose what it is.
+expect bit(3) == U64.wrap(8)

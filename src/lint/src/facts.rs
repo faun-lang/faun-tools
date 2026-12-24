@@ -49,6 +49,16 @@ impl<'a> Typed<'a> {
         }
         typed
     }
+
+    /// A definition of the package by its name, as [`Facts::function`] is.
+    pub(crate) fn function(&self, module: ModuleId, name: &str) -> Option<&'a Function> {
+        self.functions.get(&(module, name)).copied()
+    }
+
+    /// The type of what is written at `span`.
+    pub(crate) fn ty(&self, module: ModuleId, span: Span) -> Option<Ty> {
+        Some(self.exprs.get(&(module, span))?.ty)
+    }
 }
 
 pub(crate) struct Facts<'a> {

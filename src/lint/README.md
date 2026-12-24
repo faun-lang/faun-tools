@@ -34,6 +34,7 @@ the formatter's.
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
 | `boolean_number`       | `if test then 1 else 0`                               | `test.to_nat()`                   | a `Bool` has a number                  |
 | `direct_conversion`    | `Int.of_nat(word.to_nat())`                           | `word.to_int()`                   | one step says it                       |
+| `plain_literal`        | `U64.wrap(1) << n` where a `U64` is needed            | `1 << n`                          | the program fixes the type already     |
 | `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |
 | `printed_newline`      | `host.print!("done\n")`                               | `host.println!("done")`           | the name says that the line ends       |
@@ -58,5 +59,11 @@ the last and `max_on(k)` the first.
 
 `named_operator` leaves a method that would need parentheses as an operator:
 `value.mul(10).add(digit)` stays a chain.
+
+`plain_literal` asks the checker too, since only that knows what fixes a type.
+`faun_lint::plain_literals` has the package checked again with all of these
+literals plain, and compares the type of every expression. If one has changed,
+it tries fewer. This takes about as long as another `faun check`, or several
+where a literal has to keep its type, so the language server leaves it out.
 
 [style]: https://github.com/faun-lang/faun/blob/main/docs/STYLE.md
