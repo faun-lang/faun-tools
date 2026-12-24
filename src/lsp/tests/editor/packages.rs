@@ -312,6 +312,32 @@ round = Round
     assert_eq!(renamed.unwrap(), [library.replace("Round", "Disc")]);
 }
 
+#[test]
+fn a_constructor_that_is_imported_by_itself_is_renamed() {
+    let mut client = Client::new();
+    let library = "export {Shape.*}\n\nShape : [Square(Nat), Dot]\n";
+    let user = "package {uses: {shapes: \"../lib/shapes\"}}
+
+import shapes {Shape, Square, Dot: Point}
+
+both : List(Shape)
+both = [Square(1), Point]
+";
+    client.write("lib/shapes.fn", library);
+    client.write("user/main.fn", user);
+    client.open("lib/shapes.fn", library);
+    let place = at(library, "Square", 0);
+    let expected = ["lib/shapes.fn:3", "user/main.fn:3", "user/main.fn:6"];
+    assert_eq!(references(&mut client, "lib/shapes.fn", place), expected);
+    let texts = [("lib/shapes.fn", library), ("user/main.fn", user)];
+    for (old, new) in [("Square", "Block"), ("Dot", "Pixel")] {
+        let place = at(library, old, 0);
+        let written = rename(&mut client, "lib/shapes.fn", place, new, &texts);
+        let expected = [library.replace(old, new), user.replace(old, new)];
+        assert_eq!(written.unwrap(), expected);
+    }
+}
+
 /// A dependent that writes neither the type nor the constructor has both, by
 /// another name's `.*`.
 #[test]
