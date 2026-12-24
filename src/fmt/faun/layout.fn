@@ -252,7 +252,7 @@ decided(state, token) -> (
     | role is (ChoiceGuard(_) | ChoiceCase)
   frame = if begins then begun(state, frame, token) else frame
   if token.fixed then frame else (
-    frame =
+    counted =
       if token.strength == 0 then frame
       else {
         operands: within(frame.operands, token.strength).append({
@@ -263,7 +263,7 @@ decided(state, token) -> (
         level: if token.strength >= frame.level then token.strength else frame.level,
         *frame,
       }
-    {level: loosest(token, column, frame.level), *frame}
+    {level: loosest(token, column, counted.level), *counted}
   )
 )
 

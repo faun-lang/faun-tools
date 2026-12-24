@@ -133,7 +133,7 @@ place(state, piece) -> (
   end = start
     + piece.text.count(|byte| (byte & 0xc0) != 0x80)
     + (if piece.comma then 1 else 0)
-  brackets = state.brackets
+  innermost = state.brackets
     .last()
     .ok_or({
       touching: False,
@@ -143,11 +143,11 @@ place(state, piece) -> (
       literals: False,
       hug: Loose,
     })
-  breaks = breaks(state.last, piece, brackets)
+  breaks = breaks(state.last, piece, innermost)
   measured = {
     space,
     breaks: state.noted | breaks,
-    parts: !state.noted & breaks & brackets.sequence,
+    parts: !state.noted & breaks & innermost.sequence,
     strength: strength(piece),
     *unreached(piece, start, end),
   }
