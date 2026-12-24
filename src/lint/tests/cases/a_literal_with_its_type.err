@@ -1,0 +1,106 @@
+lint: this literal's type is fixed without naming it
+ --> a_literal_with_its_type.fn:8:11
+  |
+8 | bit(n) -> U64.wrap(1) << n
+  |           ^^^^^^^^^^^
+  |
+  = help: write `1`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:11:28
+   |
+11 | total(words) -> words.fold(U64.zero, |sum, word| (sum ^ word) * 3)
+   |                            ^^^^^^^^
+   |
+   = help: write `0`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:14:24
+   |
+14 | masked(word) -> word & U32.wrap(0xffff)
+   |                        ^^^^^^^^^^^^^^^^
+   |
+   = help: write `0xffff`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:17:36
+   |
+17 | offset(is_west) -> if is_west then Int.of_nat(5) else Int.zero
+   |                                    ^^^^^^^^^^^^^
+   |
+   = help: write `5`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:17:55
+   |
+17 | offset(is_west) -> if is_west then Int.of_nat(5) else Int.zero
+   |                                                       ^^^^^^^^
+   |
+   = help: write `0`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:20:21
+   |
+20 | half(xs) -> xs.fold(F64.zero, |sum, x| sum + x / 2.0)
+   |                     ^^^^^^^^
+   |
+   = help: write `0.0`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:24:9
+   |
+24 |   end = U8.wrap('\n')
+   |         ^^^^^^^^^^^^^
+   |
+   = help: write `'\n'`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:25:40
+   |
+25 |   bytes.append(end).concat(List.repeat(U8.wrap(0), n))
+   |                                        ^^^^^^^^^^
+   |
+   = help: write `0`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:31:25
+   |
+31 |   words = [U64.wrap(1), U64.wrap(2)]
+   |                         ^^^^^^^^^^^
+   |
+   = help: write `2`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:37:35
+   |
+37 | defaulted(n) -> "${U8.wrap(200) + U8.wrap(100)} and ${n}"
+   |                                   ^^^^^^^^^^^^
+   |
+   = help: write `100`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:63:23
+   |
+63 | mixed(word) -> [word, U64.wrap(1), U64.wrap(2).rotate_left(3)]
+   |                       ^^^^^^^^^^^
+   |
+   = help: write `1`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:67:22
+   |
+67 |   ones = List.repeat(U64.wrap(1), 3)
+   |                      ^^^^^^^^^^^
+   |
+   = help: write `1`
+
+lint: this literal's type is fixed without naming it
+  --> a_literal_with_its_type.fn:72:14
+   |
+72 | tail(ns) -> [Int.of_nat(1), *ns.map(.to_int())]
+   |              ^^^^^^^^^^^^^
+   |
+   = help: write `1`
+
+error: the package has 13 lints
+  = help: pass `--fix` to fix all

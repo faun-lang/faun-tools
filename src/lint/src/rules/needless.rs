@@ -1,6 +1,6 @@
 use faun_frontend::ast::{ExprId, ExprKind, Name, Pattern, PatternId, StringPart};
 use faun_frontend::check::{Ty, View};
-use faun_frontend::typed::{Expr, ExprKind as TypedKind};
+use faun_frontend::typed::ExprKind as TypedKind;
 
 use super::Finding;
 use crate::Edit;
@@ -51,7 +51,7 @@ pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
         return None;
     };
     if let [StringPart::Splice(only)] = tree[parts]
-        && is_text(facts, spliced(facts, only)?.ty)
+        && is_text(facts, facts.ty(only)?)
     {
         let message = "this string only splices a `Str`".to_owned();
         let text = facts.text(only).to_owned();
@@ -61,13 +61,6 @@ pub(super) fn needless_splice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding
         StringPart::Splice(value) => needless_inspect(facts, value),
         StringPart::Text(_) => None,
     })
-}
-
-fn spliced<'a>(facts: &Facts<'a>, value: ExprId) -> Option<&'a Expr> {
-    match &facts.typed(value)?.kind {
-        TypedKind::Spliced { value, .. } => Some(value),
-        _ => None,
-    }
 }
 
 fn is_text(facts: &Facts<'_>, ty: Ty) -> bool {
@@ -83,7 +76,7 @@ fn needless_inspect(facts: &Facts<'_>, value: ExprId) -> Option<Finding> {
     let ExprKind::Method { receiver, name, .. } = facts.kind(value) else {
         return None;
     };
-    let TypedKind::Method(_, parts) = &spliced(facts, value)?.kind else {
+    let TypedKind::Method(_, parts) = &facts.typed(value)?.kind else {
         return None;
     };
     let [inspected] = &parts[..] else {

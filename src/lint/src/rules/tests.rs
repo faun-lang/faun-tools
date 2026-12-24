@@ -2,6 +2,7 @@ use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Pattern, Span, UnaryOp};
 
 use super::Finding;
 use super::clauses::{mentions, names};
+use super::collections::{ascii_class, scalar};
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -54,7 +55,11 @@ pub(super) fn range_test(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         (value == facts.text(high.value) && !is_empty).then(|| {
             let span = facts.span(pair[0]).through(facts.span(pair[1]));
             let message = format!("these tests ask whether `{value}` is in a range");
-            replaced(span, message, format!("{value} is {from}..{to}"))
+            let text = class(facts, low, high).map_or_else(
+                || format!("{value} is {from}..{to}"),
+                |method| format!("{value}.{method}()"),
+            );
+            replaced(span, message, text)
         })
     })
 }
@@ -96,6 +101,17 @@ pub(super) fn tested_tuple(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     }
     let message = "this tuple is built only to be tested".to_owned();
     Some(facts.replaced(expr, message, text, facts.joined_by(expr, BinaryOp::And)))
+}
+
+/// The method of a `U8` that tests for the range.
+fn class(facts: &Facts<'_>, low: Limit, high: Limit) -> Option<&'static str> {
+    let is_byte = |ty| Facts::is_named(ty, facts.checked.context.prelude.u8_);
+    let value = |limit: Limit| match facts.kind(limit.literal) {
+        ExprKind::Number(numeral) => scalar(facts, numeral),
+        _ => None,
+    };
+    let is_called = facts.level(low.value) == Level::Postfix && is_byte(facts.ty(low.value)?);
+    ascii_class(value(low)?, value(high)?).filter(|_| is_called)
 }
 
 #[derive(Clone, Copy)]

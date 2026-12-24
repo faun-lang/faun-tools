@@ -47,7 +47,11 @@ fn lint(options: &Options) -> Result<ExitCode, Diagnostic> {
     let lints = if *fix {
         fix_all(source, platform)?
     } else {
-        faun_lint::lint(&Fixes::default().check(source, platform)?)
+        let fixes = Fixes::default();
+        let checked = fixes.check(source, platform)?;
+        let mut lints = faun_lint::lint(&checked);
+        lints.extend(fixes.plain_literals(&checked, source, platform));
+        lints
     };
     if lints.is_empty() {
         say(&format!("linted {}", source.display()));
@@ -85,7 +89,10 @@ fn fix_all(source: &Path, platform: &Platform) -> Result<Vec<Lint>, Diagnostic> 
     let mut total = 0;
     loop {
         let checked = fixes.check(source, platform)?;
-        let lints = faun_lint::lint(&checked);
+        let mut lints = faun_lint::lint(&checked);
+        if lints.iter().all(|lint| lint.fix.is_none()) {
+            lints.extend(fixes.plain_literals(&checked, source, platform));
+        }
         // A fix may leave room for another. One that overlaps another waits.
         let before = fixes.0.clone();
         let applied = fixes.apply(&checked, &lints);
@@ -109,6 +116,22 @@ impl Fixes {
     fn check(&self, source: &Path, platform: &Platform) -> Result<CheckedProgram, Diagnostic> {
         let packages = packages::resolve_open(source, &mut Fetcher::new()?, self.0.clone())?;
         Ok(faun_frontend::analyze_package(source, platform, packages)?.output)
+    }
+
+    fn plain_literals(
+        &self,
+        checked: &CheckedProgram,
+        source: &Path,
+        platform: &Platform,
+    ) -> Vec<Lint> {
+        faun_lint::plain_literals(checked, |texts| {
+            let mut fixes = Self(self.0.clone());
+            for (module, text) in texts {
+                let source = checked.context.source(module);
+                fixes.0.insert(on_disk(source.name()), text);
+            }
+            fixes.check(source, platform)
+        })
     }
 
     /// Returns how many fixes it applied.

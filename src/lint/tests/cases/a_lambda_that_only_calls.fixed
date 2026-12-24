@@ -23,7 +23,7 @@ wrapped(ns) -> ns.map(U8.wrap)
 
 # Each of these does more than call.
 grown : (List(Nat), Nat) -> List(Nat)
-grown(ns, by) -> ns.map(|n| n + by).map(|n| n.add(n))
+grown(ns, by) -> ns.map(|n| n + by).map(|n| n.max(n))
 
 added : List(Nat) -> List(Nat)
 added(ns) -> ns.map(|n| n.add(1) * 2)
@@ -32,8 +32,8 @@ swapped : List(Nat) -> Nat
 swapped(ns) -> ns.fold(0, |a, b| minus(b, a))
 
 # These read worse as sections.
-waiting : List({is_done: Bool}) -> List({is_done: Bool})
-waiting(jobs) -> jobs.keep_if(|job| !job.is_done)
+waiting : List({is_done: Bool}) -> List(Bool)
+waiting(jobs) -> jobs.map(|job| !job.is_done)
 
 nested : List(List(Nat)) -> List(List(Nat))
 nested(rows) -> rows.map(|row| row.map(|n| n + 1))

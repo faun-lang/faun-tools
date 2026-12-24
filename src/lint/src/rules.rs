@@ -5,12 +5,17 @@ mod branches;
 mod callbacks;
 mod chains;
 mod clauses;
+mod collections;
 mod effects;
 mod equality;
+mod failures;
 mod guards;
 mod library;
 mod names;
 mod needless;
+mod numbers;
+mod operators;
+mod printing;
 mod records;
 mod results;
 mod strings;
@@ -39,6 +44,9 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("boolean_comparison", booleans::boolean_comparison),
     ("boolean_choice", booleans::boolean_choice),
     ("named_operator", booleans::named_operator),
+    ("boolean_number", numbers::boolean_number),
+    ("direct_conversion", numbers::direct_conversion),
+    ("printed_newline", printing::printed_newline),
     ("literal_alternatives", tests::literal_alternatives),
     ("range_test", tests::range_test),
     ("tested_tuple", tests::tested_tuple),
@@ -46,6 +54,8 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("library_method", library::library_method),
     ("rebuilt_value", results::rebuilt_value),
     ("passed_error", results::passed_error),
+    ("replaced_error", failures::replaced_error),
+    ("mapped_success", failures::mapped_success),
     ("block_of_one_if", branches::block_of_one_if),
     ("early_return", branches::early_return),
     ("negated_return", branches::negated_return),

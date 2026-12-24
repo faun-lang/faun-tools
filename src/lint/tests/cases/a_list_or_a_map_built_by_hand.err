@@ -1,0 +1,218 @@
+lint: this `map` gives the same value each time
+  --> a_list_or_a_map_built_by_hand.fn:12:13
+   |
+12 | zeros(n) -> List.range(n).map(|_| 0)
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `List.repeat(0, n)`
+
+lint: this `map` gives the same value each time
+  --> a_list_or_a_map_built_by_hand.fn:15:21
+   |
+15 | padding(n, byte) -> List.range(n * 2).map(|_| byte)
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `List.repeat(byte, n * 2)`
+
+lint: this `map` gives the same value each time
+  --> a_list_or_a_map_built_by_hand.fn:18:12
+   |
+18 | rows(n) -> List.range(n + 1).map(|_| [])
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `List.repeat([], n + 1)`
+
+lint: this `fold` makes a map of a list
+  --> a_list_or_a_map_built_by_hand.fn:35:18
+   |
+35 | prices(names) -> names.fold(Map.empty, |sizes, name| sizes.insert(name, name.size()))
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `Map.of_list(names.map(|name| (name, name.size())))`
+
+lint: this `fold` makes a map of a list
+  --> a_list_or_a_map_built_by_hand.fn:41:6
+   |
+41 |     .fold(Map.empty, |sizes, name| sizes.insert(name, name.size()))
+   |      ^^^^
+   |
+   = help: pass the keys and values to `Map.of_list`
+
+lint: this `fold` makes a map of a list
+  --> a_list_or_a_map_built_by_hand.fn:44:18
+   |
+44 | sorted(pairs) -> pairs.fold(SortedMap.empty, |all, (key, value)| all.insert(key, value))
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `SortedMap.of_list(pairs)`
+
+lint: this `to_list` is only folded
+  --> a_list_or_a_map_built_by_hand.fn:54:22
+   |
+54 | totals(ages) -> ages.to_list().fold(1, |total, (name, age)| total * age + name.size())
+   |                      ^^^^^^^^^^^^^^
+   |
+   = help: call its own `fold`, which passes the key and the value apart
+
+lint: this `to_list` is only folded
+  --> a_list_or_a_map_built_by_hand.fn:57:24
+   |
+57 | listed(names) -> names.to_list().fold("", |text, (_, name)| text.concat(name))
+   |                        ^^^^^^^^^^^^^^
+   |
+   = help: call its own `fold`, which passes the key and the value apart
+
+lint: this `to_list` is only folded
+  --> a_list_or_a_map_built_by_hand.fn:60:18
+   |
+60 | summed(ns) -> ns.to_list().fold(1, |total, n| total * n)
+   |                  ^^^^^^^^^^^^^^
+   |
+   = help: call its own `fold`
+
+lint: this `insert` changes what a `get` reads
+  --> a_list_or_a_map_built_by_hand.fn:70:28
+   |
+70 | counts(seen, byte) -> seen.insert(byte, seen.get(byte).ok_or(0) + 1)
+   |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update_or(byte, 0, |n| n + 1)`
+
+lint: this `insert` changes what a `get` reads
+  --> a_list_or_a_map_built_by_hand.fn:74:7
+   |
+74 |   all.insert(name.size(), all.get(name.size()).ok_or([]).append(name))
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update_or(name.size(), [], .append(name))`
+
+lint: this `insert` changes what a `get` reads
+  --> a_list_or_a_map_built_by_hand.fn:77:29
+   |
+77 | members(all, key, n) -> all.insert(key, all.get(key).ok_or(Set.empty).insert(n))
+   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `update_or(key, Set.empty, .insert(n))`
+
+lint: this `keep_if` has a method of its own
+  --> a_list_or_a_map_built_by_hand.fn:90:23
+   |
+90 | named(names) -> names.keep_if(|name| !name.is_empty())
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `drop_if(.is_empty())`
+
+lint: this `drop_if` has a method of its own
+  --> a_list_or_a_map_built_by_hand.fn:93:21
+   |
+93 | kept(ns, few) -> ns.drop_if(|n| !(few.contains(n) & n > 3))
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `keep_if(|n| few.contains(n) & n > 3)`
+
+lint: this `!` negates a `==`
+  --> a_list_or_a_map_built_by_hand.fn:96:31
+   |
+96 | dropped(ns) -> ns.keep_if(|n| !(n == 3)).drop_if(|n| n != 4)
+   |                               ^^^^^^^^^
+   |
+   = help: write `n != 3`
+
+lint: this list is only of literals to compare with
+   --> a_list_or_a_map_built_by_hand.fn:100:18
+    |
+100 | vowel(letter) -> ['a', 'e', 'i'].contains(letter) | !['y', 'w'].contains(letter + 1)
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `letter is ('a' | 'e' | 'i')`
+
+lint: this list is only of literals to compare with
+   --> a_list_or_a_map_built_by_hand.fn:100:54
+    |
+100 | vowel(letter) -> ['a', 'e', 'i'].contains(letter) | !['y', 'w'].contains(letter + 1)
+    |                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `(letter + 1 is ('y' | 'w'))`
+
+lint: this list is only of literals to compare with
+   --> a_list_or_a_map_built_by_hand.fn:103:17
+    |
+103 | weekend(day) -> ["Saturday", "Sunday"].contains(day)
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `day is ("Saturday" | "Sunday")`
+
+lint: this comparison is with an empty literal
+   --> a_list_or_a_map_built_by_hand.fn:112:20
+    |
+112 | empty(name, ns) -> name == "" | ns != [] & !(name.trim() == "")
+    |                    ^^^^^^^^^^
+    |
+    = help: write `name.is_empty()`
+
+lint: this comparison is with an empty literal
+   --> a_list_or_a_map_built_by_hand.fn:112:33
+    |
+112 | empty(name, ns) -> name == "" | ns != [] & !(name.trim() == "")
+    |                                 ^^^^^^^^
+    |
+    = help: write `!ns.is_empty()`
+
+lint: this `!` negates a `==`
+   --> a_list_or_a_map_built_by_hand.fn:112:44
+    |
+112 | empty(name, ns) -> name == "" | ns != [] & !(name.trim() == "")
+    |                                            ^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `name.trim() != ""`
+
+lint: this comparison is with an empty literal
+   --> a_list_or_a_map_built_by_hand.fn:112:46
+    |
+112 | empty(name, ns) -> name == "" | ns != [] & !(name.trim() == "")
+    |                                              ^^^^^^^^^^^^^^^^^
+    |
+    = help: write `name.trim().is_empty()`
+
+lint: this range has a name
+   --> a_list_or_a_map_built_by_hand.fn:122:15
+    |
+122 | letters(c) -> c is ('a'..'z' | 'A'..'Z') | c is '0'..'9' | c is 65..90
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `c.is_ascii_letter()`
+
+lint: this range has a name
+   --> a_list_or_a_map_built_by_hand.fn:122:44
+    |
+122 | letters(c) -> c is ('a'..'z' | 'A'..'Z') | c is '0'..'9' | c is 65..90
+    |                                            ^^^^^^^^^^^^^
+    |
+    = help: write `c.is_ascii_digit()`
+
+lint: this range has a name
+   --> a_list_or_a_map_built_by_hand.fn:122:60
+    |
+122 | letters(c) -> c is ('a'..'z' | 'A'..'Z') | c is '0'..'9' | c is 65..90
+    |                                                            ^^^^^^^^^^^
+    |
+    = help: write `c.is_ascii_upper()`
+
+lint: these tests ask whether `c` is in a range
+   --> a_list_or_a_map_built_by_hand.fn:125:13
+    |
+125 | hexes(c) -> c >= 0x30 & c <= 0x39 | c is ('0'..'9' | 'a'..'f') | c is '1'..'9'
+    |             ^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `c.is_ascii_digit()`
+
+lint: this range has a name
+   --> a_list_or_a_map_built_by_hand.fn:138:29
+    |
+138 | flags(text) -> text.all(|c| c is 'A'..'Z')
+    |                             ^^^^^^^^^^^^^
+    |
+    = help: write `c.is_ascii_upper()`
+
+error: the package has 27 lints
+  = help: pass `--fix` to fix 26

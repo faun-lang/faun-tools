@@ -1,0 +1,130 @@
+lint: this call of `equals` has an operator
+  --> a_method_that_is_an_operator.fn:10:19
+   |
+10 | compared(a, b) -> a.equals(b)
+   |                   ^^^^^^^^^^^
+   |
+   = help: write `a == b`
+
+lint: this call of `equals` has an operator
+  --> a_method_that_is_an_operator.fn:13:20
+   |
+13 | unlike(a, b, n) -> !a.equals(b) & b.trim().equals("x") & n.add(1) == 3
+   |                    ^^^^^^^^^^^^
+   |
+   = help: write `a != b`
+
+lint: this call of `equals` has an operator
+  --> a_method_that_is_an_operator.fn:13:35
+   |
+13 | unlike(a, b, n) -> !a.equals(b) & b.trim().equals("x") & n.add(1) == 3
+   |                                   ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `b.trim() == "x"`
+
+lint: this call of `add` has an operator
+  --> a_method_that_is_an_operator.fn:13:58
+   |
+13 | unlike(a, b, n) -> !a.equals(b) & b.trim().equals("x") & n.add(1) == 3
+   |                                                          ^^^^^^^^
+   |
+   = help: write `n + 1`
+
+lint: this call of `mul` has an operator
+  --> a_method_that_is_an_operator.fn:16:26
+   |
+16 | scaled(value, digit) -> [value.mul(10), value.mul(10).add(digit), value.add(digit * 2)]
+   |                          ^^^^^^^^^^^^^
+   |
+   = help: write `value * 10`
+
+lint: this call of `add` has an operator
+  --> a_method_that_is_an_operator.fn:16:67
+   |
+16 | scaled(value, digit) -> [value.mul(10), value.mul(10).add(digit), value.add(digit * 2)]
+   |                                                                   ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `value + digit * 2`
+
+lint: this call of `or` has an operator
+  --> a_method_that_is_an_operator.fn:19:18
+   |
+19 | ordered(a, b) -> a.size().compare(b.size()).or(a.compare(b))
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `a.size().compare(b.size()) | a.compare(b)`
+
+lint: this call of `neg` has an operator
+  --> a_method_that_is_an_operator.fn:22:27
+   |
+22 | opposite(west, north) -> (west.neg(), if west > 3 then north.neg() else west)
+   |                           ^^^^^^^^^^
+   |
+   = help: write `-west`
+
+lint: this call of `neg` has an operator
+  --> a_method_that_is_an_operator.fn:22:56
+   |
+22 | opposite(west, north) -> (west.neg(), if west > 3 then north.neg() else west)
+   |                                                        ^^^^^^^^^^^
+   |
+   = help: write `-north`
+
+lint: this call of `sub` has an operator
+  --> a_method_that_is_an_operator.fn:25:21
+   |
+25 | spliced(a, b) -> "${a.sub(b)} left"
+   |                     ^^^^^^^^
+   |
+   = help: write `a - b`
+
+lint: this call of `shift_left` has an operator
+  --> a_method_that_is_an_operator.fn:28:22
+   |
+28 | shifted(word, by) -> word.shift_left(by)
+   |                      ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `word << by`
+
+lint: this call of `mul` has an operator
+  --> a_method_that_is_an_operator.fn:31:26
+   |
+31 | nested(a, b, c) -> a.add(b.mul(c))
+   |                          ^^^^^^^^
+   |
+   = help: write `b * c`
+
+lint: this call of `or` has an operator
+  --> a_method_that_is_an_operator.fn:34:17
+   |
+34 | either(a, b) -> a.or(b)
+   |                 ^^^^^^^
+   |
+   = help: write `a | b`
+
+lint: this call of `add` has an operator
+  --> a_method_that_is_an_operator.fn:37:15
+   |
+37 | area(a, b) -> a.add(b)
+   |               ^^^^^^^^
+   |
+   = help: write `a + b`
+
+lint: this lambda only reads its argument
+  --> a_method_that_is_an_operator.fn:65:34
+   |
+65 | total(ns) -> ns.map(.add(1)).map(|n| n.pow(2))
+   |                                  ^^^^^^^^^^^^
+   |
+   = help: write a section: `.pow(2)`
+
+lint: this call of `add` has an operator
+  --> a_method_that_is_an_operator.fn:76:3
+   |
+76 |   (-half).add(1)
+   |   ^^^^^^^^^^^^^^
+   |
+   = help: write `(-half) + 1`
+
+error: the package has 16 lints
+  = help: pass `--fix` to fix all

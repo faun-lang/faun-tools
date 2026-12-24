@@ -1,0 +1,16 @@
+main!(host) -> (
+  name = "Ada"
+  host.println!("one")
+  host.println!("hello, ${name}")
+  host.println!(name)
+  # Each of these is no one line.
+  host.print!("a\nb\n")
+  host.print!("\n")
+  host.print!("a\\n")
+  host.print!("a\n ")
+  host.print!(name)
+  host.println!("two\n")
+  host.print!("three
+\n")
+  host.exit!(0)
+)

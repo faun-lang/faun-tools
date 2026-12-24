@@ -14,7 +14,7 @@ masked : (Nat, Nat) -> Bool
 masked(a, b) -> (a * b) + 1 == 7 | (a > 3 & b > 3)
 
 negated : Int -> Int
-negated(n) -> (-n).add(1)
+negated(n) -> -n + 1
 
 chosen : (Bool, Bool) -> Nat
 chosen(a, b) -> if (if a then b else a) then 1 else (
