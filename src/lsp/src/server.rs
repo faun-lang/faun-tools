@@ -19,7 +19,7 @@ use crate::protocol::{
 use crate::sharing::Named;
 use crate::text::Encoding;
 use crate::workspace::{Opened, Workspace};
-use crate::{Options, completion, hints, navigation, rename, symbols};
+use crate::{Options, completion, hints, hover, navigation, rename, symbols};
 
 /// Diagnostics wait until the user has stopped typing for this long.
 const QUIET: Duration = Duration::from_millis(50);
@@ -376,7 +376,7 @@ fn reply_at(opened: &Opened<'_>, method: &str, offset: usize) -> Result<Option<V
         analysis, module, ..
     } = *opened;
     Ok(match method {
-        "textDocument/hover" => navigation::hover(opened, offset),
+        "textDocument/hover" => hover::hover(opened, offset),
         "textDocument/typeDefinition" => {
             let found = navigation::type_definition(analysis, module, offset);
             found.and_then(|at| opened.location(at))

@@ -11,7 +11,7 @@ use faun_syntax::ast::Item;
 use serde_json::{Value, json};
 
 use crate::analysis::Analysis;
-use crate::navigation::written;
+use crate::hover::written;
 use crate::probe::{Probe, Typed, is_within};
 use crate::text::bounds;
 use crate::workspace::Workspace;

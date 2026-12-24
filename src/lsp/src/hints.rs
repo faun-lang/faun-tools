@@ -8,7 +8,7 @@ use faun_syntax::visit::{Visit, walk_expr};
 use serde_json::{Value, json};
 
 use crate::analysis::Within;
-use crate::navigation::written;
+use crate::hover::written;
 use crate::text::contains;
 use crate::workspace::Opened;
 

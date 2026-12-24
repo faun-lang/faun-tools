@@ -11,6 +11,7 @@ mod completion;
 mod describe;
 mod diagnostics;
 mod hints;
+mod hover;
 mod labels;
 mod navigation;
 mod packages;
