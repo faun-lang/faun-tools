@@ -57,7 +57,7 @@ impl Document {
 /// was last tried.
 struct Known {
     tried: u64,
-    analysis: Analysis,
+    analysis: Rc<Analysis>,
 }
 
 pub(crate) struct Checked {
@@ -82,7 +82,7 @@ pub(crate) struct Workspace {
 pub(crate) struct Opened<'a> {
     workspace: &'a Workspace,
     pub(crate) document: &'a Document,
-    pub(crate) analysis: &'a Analysis,
+    pub(crate) analysis: &'a Rc<Analysis>,
     pub(crate) module: ModuleId,
 }
 
@@ -157,16 +157,21 @@ impl Workspace {
         let limit = folders
             .filter(|folder| path.starts_with(folder))
             .max_by_key(|folder| folder.as_os_str().len());
-        let documents = &self.documents;
-        let read = |path: &Path| {
-            let open = documents
-                .get(path)
-                .map(|open| open.text.as_str().to_owned());
-            open.or_else(|| fs::read_to_string(path).ok())
-        };
-        let root = Search::new(read).root_of(path, limit.map(PathBuf::as_path));
+        let limit = limit.map(PathBuf::as_path);
+        let root = self.search().root_of(path, limit);
         self.roots.insert(path.to_owned(), root.clone());
         root
+    }
+
+    fn search(&self) -> Search<impl Fn(&Path) -> Option<String>> {
+        Search::new(|path| self.read(path))
+    }
+
+    /// A file's text, open or on disk.
+    fn read(&self, path: &Path) -> Option<String> {
+        let open = self.documents.get(path);
+        let open = open.map(|open| open.text.as_str().to_owned());
+        open.or_else(|| fs::read_to_string(path).ok())
     }
 
     /// The path a compile gives the file at `path`.
@@ -214,6 +219,32 @@ impl Workspace {
         paths::uri_of(&self.file_of(path, analysis.survey.source(module).text()))
     }
 
+    /// Where surveyed text is in the editor's.
+    pub(crate) fn range(&self, analysis: &Analysis, within: Within<Span>) -> Option<Value> {
+        let Within { module, at } = within;
+        let surveyed = analysis.text(module);
+        let path = &analysis.survey.module(module).path;
+        let Some(open) = self.documents.get(path) else {
+            return Some(surveyed.range(at));
+        };
+        let moved = if Rc::ptr_eq(surveyed, &open.text) {
+            None
+        } else {
+            Difference::between(surveyed.as_str(), open.text.as_str())
+        };
+        let Some(moved) = moved else {
+            return Some(surveyed.range(at));
+        };
+        let (start, end) = bounds(at);
+        let at = Span::new(moved.to_new(start)?, moved.to_new(end)?);
+        Some(open.text.range(at))
+    }
+
+    pub(crate) fn location(&self, analysis: &Analysis, within: Within<Span>) -> Option<Value> {
+        let uri = self.uri_of(analysis, within.module);
+        Some(json!({ "uri": uri, "range": self.range(analysis, within)? }))
+    }
+
     /// The files a compile reads in place of those on disk.
     pub(crate) fn unsaved(&self) -> OpenFiles {
         self.read_with(|document| document.text.as_str())
@@ -248,7 +279,7 @@ impl Workspace {
     }
 
     pub(crate) fn analyses(&self) -> impl Iterator<Item = &Analysis> {
-        self.known.values().map(|known| &known.analysis)
+        self.known.values().map(|known| &*known.analysis)
     }
 
     fn refresh(&mut self, root: &Path) {
@@ -256,17 +287,22 @@ impl Workspace {
         if self.known.get(root).is_some_and(is_current) {
             return;
         }
-        let open = self.read_with(Document::repaired);
-        let survey = self.survey(root, open);
+        let analysis = self.survey_open(root);
         let tried = self.edits;
-        if let Some(survey) = survey {
-            let texts = self.texts();
-            let analysis = Analysis::new(survey, &texts, self.encoding);
+        if let Some(analysis) = analysis {
+            let analysis = Rc::new(analysis);
             self.known
                 .insert(root.to_owned(), Known { tried, analysis });
         } else if let Some(known) = self.known.get_mut(root) {
             known.tried = tried;
         }
+    }
+
+    /// Surveys the package at `root` as the editor has it.
+    pub(crate) fn survey_open(&mut self, root: &Path) -> Option<Analysis> {
+        let open = self.read_with(Document::repaired);
+        let survey = self.survey(root, open)?;
+        Some(Analysis::new(survey, &self.texts(), self.encoding))
     }
 
     fn texts(&self) -> HashMap<PathBuf, Rc<Text>> {
@@ -350,28 +386,11 @@ impl Opened<'_> {
 
     /// Where surveyed text is in the editor's.
     pub(crate) fn range(&self, within: Within<Span>) -> Option<Value> {
-        let Within { module, at } = within;
-        let surveyed = self.analysis.text(module);
-        let path = &self.analysis.survey.module(module).path;
-        let Some(open) = self.workspace.documents.get(path) else {
-            return Some(surveyed.range(at));
-        };
-        let moved = if Rc::ptr_eq(surveyed, &open.text) {
-            None
-        } else {
-            Difference::between(surveyed.as_str(), open.text.as_str())
-        };
-        let Some(moved) = moved else {
-            return Some(surveyed.range(at));
-        };
-        let (start, end) = bounds(at);
-        let at = Span::new(moved.to_new(start)?, moved.to_new(end)?);
-        Some(open.text.range(at))
+        self.workspace.range(self.analysis, within)
     }
 
     pub(crate) fn location(&self, within: Within<Span>) -> Option<Value> {
-        let uri = self.workspace.uri_of(self.analysis, within.module);
-        Some(json!({ "uri": uri, "range": self.range(within)? }))
+        self.workspace.location(self.analysis, within)
     }
 
     /// Whether the survey is of the text the editor has.
