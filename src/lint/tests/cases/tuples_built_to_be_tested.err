@@ -1,0 +1,34 @@
+lint: this tuple is built only to be tested
+ --> tuples_built_to_be_tested.fn:4:21
+  |
+4 | played(from, to) -> (Nat.from_str(from), Nat.from_str(to)) is (Ok(a), Ok(b)) & a < b
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `Nat.from_str(from) is Ok(a) & Nat.from_str(to) is Ok(b)`
+
+lint: this tuple is built only to be tested
+ --> tuples_built_to_be_tested.fn:7:24
+  |
+7 | timed(found, at) -> if (found, at + 1) is (Ok(3), 1..2 | 7) then 1 else 0
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `found is Ok(3) & at + 1 is (1..2 | 7)`
+
+lint: this tuple is built only to be tested
+  --> tuples_built_to_be_tested.fn:11:3
+   |
+11 |   (a, b) is (_, 2) else return 9
+   |   ^^^^^^^^^^^^^^^^
+   |
+   = help: write `b is 2`
+
+lint: this tuple is built only to be tested
+  --> tuples_built_to_be_tested.fn:16:29
+   |
+16 | alone(sure, a, b) -> sure | (a, b) is (1, 2)
+   |                             ^^^^^^^^^^^^^^^^
+   |
+   = help: write `(a is 1 & b is 2)`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix all

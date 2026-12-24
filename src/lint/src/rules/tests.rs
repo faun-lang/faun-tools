@@ -1,8 +1,9 @@
-use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Span, UnaryOp};
+use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Pattern, Span, UnaryOp};
 
 use super::Finding;
+use super::clauses::{mentions, names};
 use crate::Edit;
-use crate::facts::Facts;
+use crate::facts::{Facts, Level};
 
 /// `k == 0 | k == 4 | k == 9` is `k is (0 | 4 | 9)`.
 pub(super) fn literal_alternatives(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
@@ -56,6 +57,45 @@ pub(super) fn range_test(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
             replaced(span, message, format!("{value} is {from}..{to}"))
         })
     })
+}
+
+/// `(a, b) is (Ok(x), Ok(y))` is `a is Ok(x) & b is Ok(y)`.
+pub(super) fn tested_tuple(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let tree = facts.tree();
+    let ExprKind::Is(value, pattern) = facts.kind(expr) else {
+        return None;
+    };
+    let (ExprKind::Tuple(values), Pattern::Tuple { members, .. }) =
+        (facts.bare(value), tree[tree.bare_pattern(pattern)])
+    else {
+        return None;
+    };
+    let mut tests = Vec::new();
+    let mut bound: Vec<&str> = Vec::new();
+    for (&value, &member) in tree[values].iter().zip(&tree[members]) {
+        let text = facts.text(value);
+        let is_shadowed = bound.iter().any(|name| mentions(text, name) > 0);
+        if is_shadowed || facts.has_effect(value) || text.contains('?') {
+            return None;
+        }
+        bound.extend(names(facts, member));
+        let tested = facts.at_least(value, Level::Comparison);
+        let written = tree[member].span().text(facts.source);
+        match tree[member] {
+            Pattern::Wild(_) => {}
+            // This binds a name, and tests nothing.
+            Pattern::Bind(_) | Pattern::As { .. } => return None,
+            Pattern::Or { .. } => tests.push(format!("{tested} is ({written})")),
+            _ => tests.push(format!("{tested} is {written}")),
+        }
+    }
+    let text = tests.join(" & ");
+    // At the start of a line, a `-` subtracts from the one before.
+    if tests.is_empty() || text.starts_with('-') || !facts.fits(facts.span(expr), &text) {
+        return None;
+    }
+    let message = "this tuple is built only to be tested".to_owned();
+    Some(facts.replaced(expr, message, text, facts.joined_by(expr, BinaryOp::And)))
 }
 
 #[derive(Clone, Copy)]
