@@ -498,6 +498,13 @@ impl<'a> Facts<'a> {
         }
     }
 
+    /// Whether the type that has `method` has one named `other` as well.
+    pub(crate) fn has_beside(&self, method: Symbol, other: &str) -> bool {
+        let symbols = &self.checked.context.symbols;
+        let named = symbols.text(method).rsplit_once('.');
+        named.is_some_and(|(ty, _)| symbols.find(&format!("{ty}.{other}")).is_some())
+    }
+
     pub(crate) fn standard(&self, symbol: Symbol) -> Option<&'a str> {
         let symbols = &self.checked.context.symbols;
         symbols

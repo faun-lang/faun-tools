@@ -32,6 +32,8 @@ the formatter's.
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
 | `ignored_fields`       | `{x, y: _, z: _}` where the type is declared          | `{x, *}`                          | the type has the other names           |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
+| `boolean_number`       | `if test then 1 else 0`                               | `test.to_nat()`                   | a `Bool` has a number                  |
+| `direct_conversion`    | `Int.of_nat(word.to_nat())`                           | `word.to_int()`                   | one step says it                       |
 | `spliced_text`         | `name.concat(": ").concat(n.inspect())`               | `"${name}: ${n}"`                 | the text reads as it will look         |
 | `needless_splice`      | `"${text}"`, `"${n.inspect()}"`                       | `text`, `"${n}"`                  | a splice calls `inspect` itself        |
 | `needless_parentheses` | `f((x))`                                              | `f(x)`                            | they group nothing                     |

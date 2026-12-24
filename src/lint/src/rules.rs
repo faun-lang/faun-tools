@@ -9,6 +9,7 @@ mod failures;
 mod library;
 mod names;
 mod needless;
+mod numbers;
 mod records;
 mod results;
 mod strings;
@@ -36,6 +37,8 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("boolean_comparison", booleans::boolean_comparison),
     ("boolean_choice", booleans::boolean_choice),
     ("named_operator", booleans::named_operator),
+    ("boolean_number", numbers::boolean_number),
+    ("direct_conversion", numbers::direct_conversion),
     ("literal_alternatives", tests::literal_alternatives),
     ("range_test", tests::range_test),
     ("needless_lambda", callbacks::needless_lambda),

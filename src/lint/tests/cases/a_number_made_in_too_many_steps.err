@@ -1,0 +1,122 @@
+lint: this choice is a `Bool` as a number
+ --> a_number_made_in_too_many_steps.fn:9:18
+  |
+9 | flagged(a, b) -> if a == b then 1 else 0
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `(a == b).to_nat()`
+
+lint: this choice is a `Bool` as a number
+  --> a_number_made_in_too_many_steps.fn:12:33
+   |
+12 | offset(days, is_leap) -> days + is_leap.select(1, 0)
+   |                                 ^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `is_leap.to_int()`
+
+lint: this choice is a `Bool` as a number
+  --> a_number_made_in_too_many_steps.fn:15:26
+   |
+15 | held(ns, wanted) -> 2 * (if ns.contains(wanted) & wanted > 3 then 1 else 0)
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(ns.contains(wanted) & wanted > 3).to_nat()`
+
+lint: this `map` then `sum` is one method
+  --> a_number_made_in_too_many_steps.fn:18:18
+   |
+18 | tested(ns) -> ns.map(|n| if n > 3 then 1 else 0).sum()
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `count(|n| n > 3)`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:32:17
+   |
+32 | signed(word) -> Int.of_nat(word.to_nat()) + Int.of_nat((word >> 3).to_nat())
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `word.to_int()`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:32:45
+   |
+32 | signed(word) -> Int.of_nat(word.to_nat()) + Int.of_nat((word >> 3).to_nat())
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `(word >> 3).to_int()`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:35:28
+   |
+35 | signs(input) -> input.map(.to_nat().to_int())
+   |                            ^^^^^^^^^^^^^^^^^
+   |
+   = help: call only `to_int`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:38:16
+   |
+38 | noise(word) -> F64.round_of_nat((word >> 11).to_nat()) / 9007199254740992.0
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `F64.round_of_u64(word >> 11)`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:41:25
+   |
+41 | averages(sum, byte) -> (F64.round_of_nat(sum.to_nat()), F32.round_of_nat(byte.to_nat()))
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `F64.of_u32(sum)`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:41:57
+   |
+41 | averages(sum, byte) -> (F64.round_of_nat(sum.to_nat()), F32.round_of_nat(byte.to_nat()))
+   |                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `F32.of_u8(byte)`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:44:19
+   |
+44 | narrowed(word) -> U8.wrap(word.to_nat())
+   |                   ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `U8.wrap(word)`
+
+lint: this conversion goes through a `Nat`
+  --> a_number_made_in_too_many_steps.fn:47:18
+   |
+47 | widened(byte) -> U16.wrap(byte.to_nat())
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `U16.of_u8(byte)`
+
+lint: this `wrap` has nothing to wrap
+  --> a_number_made_in_too_many_steps.fn:50:35
+   |
+50 | packed(key, low) -> (key << 32) | U64.wrap(low)
+   |                                   ^^^^^^^^^^^^^
+   |
+   = help: write `U64.of_u32(low)`
+
+lint: this `wrap` has nothing to wrap
+  --> a_number_made_in_too_many_steps.fn:53:26
+   |
+53 | ranked(text) -> text.map(U32.wrap)
+   |                          ^^^^^^^^
+   |
+   = help: pass `of_u8`
+
+lint: this value has the type already
+  --> a_number_made_in_too_many_steps.fn:56:15
+   |
+56 | same(byte) -> U8.wrap(byte)
+   |               ^^^^^^^^^^^^^
+   |
+   = help: write `byte`
+
+error: the package has 15 lints
+  = help: pass `--fix` to fix all
