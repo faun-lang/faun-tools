@@ -23,14 +23,13 @@ format(source) -> (
 expect format("x=1") == Ok("x = 1\n")
 expect format("f( a )->[a,\n1 ,]") == Ok("f(a) -> [\n  a,\n  1,\n]\n")
 expect formatted_lines(["f(a) -> (b = a", "b)"]) == ["f(a) -> (", "  b = a", "  b", ")"]
-expect formatted_lines(["x = a", ".b()", ".c()"]) == ["x = a", "  .b()", "  .c()"]
-expect formatted_lines(["x = a", "  & b ==", "c"]) == ["x = a", "  & b ==", "    c"]
-expect formatted_lines(["f(a)", "if a", "then 1", "else 2"]) ==
-  ["f(a)", "  if a", "    then 1", "    else 2"]
-expect formatted_lines(["x = {", "", "a", "", "", "# b", "}"]) ==
-  ["x = {", "  a,", "", "  # b", "}"]
-expect formatted_lines(["x=[1 # a", ",22 # b", "]"]) ==
-  ["x = [", "  1  # a", "    ,", "  22,  # b", "]"]
+expect formatted_lines(["x = a", ".b()", "  & b ==", "c"]) == ["x = a.b() & b == c"]
+expect formatted_lines(["f(a)", "if a", "then 1", "else 2"])
+  == ["f(a) if a then 1 else 2"]
+expect formatted_lines(["x = {", "", "a", "", "", "# b", "}"])
+  == ["x = {", "  a", "  # b", "}"]
+expect formatted_lines(["x=[1 # a", ",22 # b", "]"])
+  == ["x = [", "  1  # a", "    ,", "  22,  # b", "]"]
 expect format("x = \"") == Error(UnfinishedLiteral({line: 1}))
 
 formatted_lines : List(Str) -> List(Str)

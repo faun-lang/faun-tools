@@ -20,8 +20,10 @@ Role : [
   Closing({comma: Bool}),
   Separator,
   Label({field: Bool}),
-  # The `.` of a member or a range, and one that begins a section.
+  # The `.` of a member or a range, one that may begin a line of a chain, and one
+  # that begins a section.
   Member,
+  Link,
   Section,
   Try,
   # An arrow, or the `=` of a definition or a binding.
@@ -29,8 +31,7 @@ Role : [
   LambdaStart,
   LambdaEnd,
   Prefix,
-  # An operator, and whether it binds looser than a comparison, as `&` does.
-  Infix({loose: Bool}),
+  Infix,
   # An `if` or an `else` that begins a choice in a value or in a clause's or an
   # arm's guards, or adds a case to one.
   ChoiceValue,
@@ -41,7 +42,9 @@ Role : [
   # The `else` of `condition else return value`.
   Otherwise,
   Leave,
+  # An `is` before a pattern, and one before arms.
   Tests,
+  Matches,
   Bounds,
   Keyword,
 ].(
@@ -49,16 +52,25 @@ Role : [
   inspect : Role -> Str
 )
 
-# Where a token stands in the brackets around it.
-Place : [Line, Element, Inside].(
+# Where a token stands in the brackets around it: at the start of a line of a file or
+# a type, or of a block, or of an element between commas.
+Place : [Definition, Line, Element, Inside].(
   equals : (Place, Place) -> Bool
   inspect : Place -> Str
 )
 
 # A pair of brackets, `touching` where they are part of the operand before them,
-# `sequence` where commas separate what they contain, and `literals` where that is
+# `sequence` where commas separate what they contain, `sole` where they contain one
+# element or one value, and `literals` where that is
 # numbers, characters and tuples of them.
-Brackets = {touching: Bool, spread: Spread, sequence: Bool, literals: Bool, hug: Hug}
+Brackets = {
+  touching: Bool,
+  spread: Spread,
+  sequence: Bool,
+  sole: Bool,
+  literals: Bool,
+  hug: Hug,
+}
 
 # What a call ends with that can have lines of its own while the rest stays on
 # the line of the call, with where each token is.
@@ -74,16 +86,17 @@ Hug : [
 
 # A block or a call that opens at `opener`, whose text up to there has to fit on the
 # line. `loosely` is whether it goes on a line of its own if it fits there: a tuple
-# beside other elements or in a lambda, or a call in a chain.
+# beside other elements or in a lambda, or a call on what another returns.
 Held = {opener: Nat, loosely: Bool}
 
-# What the element being read is so far: a name, a bracket that opens at `opener`,
-# a chain of the calls that open at `openers`, a lambda's parameters or its body.
+# What the element being read is so far: a name, a bracket that opens there, a chain
+# of `calls` whose last opens at `opener`, a lambda's parameters or its body.
+# `links` is how many calls a split chain has lines for.
 Shape : [
   Mixed,
   Path,
   Bracketed(Nat),
-  Calls(List(Nat)),
+  Chain({opener: Nat, calls: Nat, links: Nat}),
   Parameters,
   Body({bars: Nat, block: Result(Nat, [Unheld])}),
 ]
@@ -120,8 +133,8 @@ Choice : [Absent, Condition, Result].(
 )
 
 # The bracket being read. `opener` is its position, `lines` how many lines it
-# contains, `first` whether nothing is read yet, `starts_broken` whether a line
-# break follows it, and `noted` whether it contains a comment. `literals` is
+# contains, `first` whether nothing is read yet, `armed` whether it contains arms,
+# and `noted` whether it contains a comment. `literals` is
 # whether every element is a number, a character or a tuple of them. `shape` is
 # that of the last element, and `blocks` how many begin with a bracket.
 Frame = {
@@ -132,7 +145,7 @@ Frame = {
   first: Bool,
   lines: Nat,
   commas: Nat,
-  starts_broken: Bool,
+  armed: Bool,
   noted: Bool,
   literals: Bool,
   shape: Shape,
@@ -169,20 +182,33 @@ structure(tokens) -> (
 )
 expect roles("f(a) -> -a") == Ok([
   Operand,
-  Open({touching: True, spread: Flat, sequence: True, literals: False, hug: Loose}),
+  Open({
+    touching: True,
+    spread: Flat,
+    sequence: True,
+    sole: True,
+    literals: False,
+    hug: Loose,
+  }),
   Operand,
-  Closing({comma: True}),
+  Closing({comma: False}),
   Defines({arrow: True}),
   Prefix,
   Operand,
 ])
-expect roles("|x| x | y") ==
-  Ok([LambdaStart, Operand, LambdaEnd, Operand, Infix({loose: True}), Operand])
-expect places("a = 1 b = 2") == Ok([Line, Inside, Inside, Line, Inside, Inside])
+expect roles("|x| x | y")
+  == Ok([LambdaStart, Operand, LambdaEnd, Operand, Infix, Operand])
+expect links("a.b.c(1).d.e()") == Ok(3)
+expect links("List.range(2).size() + f(1).a() + g.x") == Ok(2)
+expect places("a = 1 b = 2")
+  == Ok([Definition, Inside, Inside, Definition, Inside, Inside])
 expect structure(tokenize("(".to_utf8()).ok_or([])) == Error(Unbalanced)
 
 roles : Str -> Result(List(Role), _)
 roles(source) -> Ok(structure(tokenize(source.to_utf8())?)?.map(.role))
+
+links : Str -> Result(Nat, _)
+links(source) -> Ok(roles(source)?.count(|role| role == Link))
 
 places : Str -> Result(List(Place), _)
 places(source) -> Ok(structure(tokenize(source.to_utf8())?)?.map(.place))
@@ -196,7 +222,7 @@ empty_frame(form, opener) -> {
   first: True,
   lines: 0,
   commas: 0,
-  starts_broken: False,
+  armed: False,
   noted: False,
   literals: True,
   shape: Mixed,
@@ -212,19 +238,21 @@ step(state, {kind: Comment, text, gap}) -> Ok({
 })
 step(state, {kind, text, gap}) -> (
   closing = Closing({
-    comma: is_sequence(state.frame) & state.last != Comma & spread_of(state) == Flat,
+    comma: state.frame.commas > 0 & state.last != Comma & spread_of(state) == Flat,
   })
   state =
     if kind is (Close | StringMiddle | StringEnd) then closed(state, kind)? else state
   frame = state.frame
   place = place_of(state, kind)
+  place = if place == Line & frame.form == Definitions then Definition else place
   role = if kind == Close then closing else role_of(state, {kind, text, gap}, place)
   at = state.pieces.size()
-  broken = state.noted | gap is (LineBreak | BlankLine)
   gap = if frame.form == Spliced then Nothing else gap
   form = contents(kind, state.last)
+  pieces = if kind == CallOpen then linked(state.pieces) else state.pieces
+  is_link = pieces.get(at - 2).map(.role) == Ok(Link)
   state = {
-    pieces: state.pieces.append({role, place, text, gap, comma: False}),
+    pieces: pieces.append({role, place, text, gap, comma: False}),
     frame: {
       choice: next_choice(frame.choice, role, place),
       in_parameters: role == LambdaStart | (frame.in_parameters & role != LambdaEnd),
@@ -232,13 +260,15 @@ step(state, {kind, text, gap}) -> (
       lines: if place == Line then frame.lines + 1 else frame.lines,
       commas: if role == Separator & !frame.in_parameters then frame.commas + 1
         else frame.commas,
-      starts_broken: frame.starts_broken | (frame.first & broken),
+      armed: frame.armed | (frame.form == Arms & role == Consequence),
       literals: frame.literals & (
-        role is (Separator | Member | Prefix | Closing(_)) |
-          kind == ParenOpen |
-          is_literal(text)
+        role is (Separator | Member | Link | Prefix | Closing(_))
+        | kind == ParenOpen
+        | is_literal(text)
       ),
-      shape: next_shape(frame.shape, role, place, {at, last_at: state.last_at}),
+      shape: next_shape(frame.shape, role, place, {
+        at, last_at: state.last_at, is_link
+      }),
       blocks: if place == Element & kind.opens() & kind != StringStart then
           frame.blocks + 1
         else frame.blocks,
@@ -271,10 +301,10 @@ closed(state, kind) -> (
   outer = state.outer.last().set_error(Unbalanced)?
   (frame.form == Spliced) == (kind != Close) else return Error(Unbalanced)
   spread = spread_of(state)
-  needs_comma = spread == Broken &
-    is_sequence(frame) &
-    state.last != Comma &
-    !frame.first
+  needs_comma = spread == Broken
+    & is_sequence(frame)
+    & state.last != Comma
+    & frame.commas > 0
   pieces = state.pieces
     .update(frame.opener, |piece| {
       role: piece.role is (
@@ -282,6 +312,8 @@ closed(state, kind) -> (
           touching,
           spread,
           sequence: is_sequence(frame),
+          sole: frame.lines <= 1
+            & frame.commas == (if state.last == Comma then 1 else 0),
           literals: frame.literals,
           hug: if touching | frame.commas == 0 then
               hug_of(state.pieces, frame, touching)
@@ -291,6 +323,10 @@ closed(state, kind) -> (
       ),
       *piece,
     })
+    .update(frame.opener - 1, |piece| {
+      role: if frame.armed & piece.role == Tests then Matches else piece.role,
+      *piece,
+    })
     .update(state.last_at, |piece| {comma: needs_comma, *piece})
   outer = {literals: outer.literals & frame.literals, *outer}
   Ok({pieces, frame: outer, outer: state.outer.keep(state.outer.size() - 1), *state})
@@ -298,20 +334,16 @@ closed(state, kind) -> (
 
 # What the bracket just read ends with that it can hold on to. Only a call holds on
 # to a lambda or to a block after other elements, and to no block if another element
-# is one, so that alike elements are written alike. Of a chain, it is the only call
-# that itself holds on to something.
+# is one, so that alike elements are written alike. A chain that can be split it does
+# not hold on to either.
 hug_of : (List(Piece), Frame, Bool) -> Hug
 hug_of(pieces, frame, touching) -> frame.shape is (
   Bracketed(opener) if frame.commas == 0 | frame.blocks == 1 then
     held(pieces, opener)
       .map(|held| Block({loosely: held.loosely & frame.commas > 0, *held}))
       .ok_or(Loose)
-  Calls([opener]) if frame.commas == 0 then Block({opener, loosely: False})
-  Calls(openers) if frame.commas == 0 then
-    openers.keep_if(|opener| hug_at(pieces, opener) != Loose) is (
-      [opener] then Block({opener, loosely: True})
-      _ then Loose
-    )
+  Chain({opener, calls, links}) if frame.commas == 0 & links < 2 then
+    Block({opener, loosely: calls > 1})
   Body({bars, block}) if touching then
     Lambda({bars, body: block.try_map(|opener| held(pieces, opener))})
   _ then Loose
@@ -325,16 +357,13 @@ held(pieces, opener) -> pieces.get(opener) is (
   _ then Error(Unheld)
 )
 
-hug_at : (List(Piece), Nat) -> Hug
-hug_at(pieces, opener) ->
-  if pieces.get(opener).map(.role) is Ok(Open({hug, *})) then hug else Loose
-
 # How the brackets being read must be spread, which width may add to.
 spread_of : State -> Spread
 spread_of({frame, last, *}) -> (
-  broken = if frame.first then frame.noted
+  broken =
+    if frame.first then frame.noted
     if is_sequence(frame) then last == Comma | frame.noted
-    else frame.starts_broken | frame.lines > 1 | frame.form == Definitions
+    else frame.armed | frame.lines > 1 | frame.form == Definitions
   if broken then Broken else Flat
 )
 
@@ -356,14 +385,14 @@ place_of({frame, last, importing, *}, kind)
   if last == Comma & !frame.in_parameters then Element
   if is_sequence(frame) | !last.ends_operand() then Inside
   else kind is (
-    Atom |
-      StringStart |
-      ParenOpen |
-      BracketOpen |
-      Not |
-      Expect |
-      Import |
-      Directive then Line
+    Atom
+      | StringStart
+      | ParenOpen
+      | BracketOpen
+      | Not
+      | Expect
+      | Import
+      | Directive then Line
     BraceOpen if !importing then Line
     If if frame.form == Group & frame.choice != Result then Line
     _ then Inside
@@ -378,35 +407,34 @@ role_of({frame, last, *}, {kind, text, *}, place) -> (
     StringStart then Splice({opens: True, closes: False})
     StringMiddle then Splice({opens: True, closes: True})
     StringEnd then Splice({opens: False, closes: True})
-    CallOpen | ParenOpen | BracketOpen | BraceOpen then
-      Open({
-        touching: kind == CallOpen,
-        spread: Flat,
-        sequence: False,
-        literals: False,
-        hug: Loose,
-      })
+    CallOpen | ParenOpen | BracketOpen | BraceOpen then Open({
+      touching: kind == CallOpen,
+      spread: Flat,
+      sequence: False,
+      sole: False,
+      literals: False,
+      hug: Loose,
+    })
     Close then Keyword
     Comma then Separator
     Colon then Label({field: frame.form == Fields})
-    Dot if continues | last == Dot then Member
+    Dot if continues & last is (Close | Question) then Link
+      if continues | last == Dot then Member
       else Section
     Question then Try
     Arrow then Defines({arrow: True})
     Equals then Defines({arrow: False})
     Bar if frame.in_parameters then LambdaEnd
-      if continues then Infix({loose: True})
+      if continues then Infix
       else LambdaStart
-    Sign if continues then Infix({loose: False})
-      else Prefix
+    Sign if continues then Infix else Prefix
     Not then Prefix
-    Operator then Infix({loose: text is (['&'] | ['^'])})
+    Operator then Infix
     If if !continues then ChoiceValue
       if frame.choice == Result then ChoiceCase
       else ChoiceGuard({clause: frame.form == Definitions})
     Then then Consequence
-    Else if frame.choice == Result then ChoiceElse
-      else Otherwise
+    Else if frame.choice == Result then ChoiceElse else Otherwise
     Is then Tests
     Return then Leave
     Where then Bounds
@@ -415,7 +443,8 @@ role_of({frame, last, *}, {kind, text, *}, place) -> (
 )
 
 # The shape of an element with the token at `at` read, after the one at `last_at`.
-next_shape : (Shape, Role, Place, {at: Nat, last_at: Nat}) -> Shape
+# `is_link` is whether the one before that is a `.` that may begin a line.
+next_shape : (Shape, Role, Place, {at: Nat, last_at: Nat, is_link: Bool}) -> Shape
 next_shape(shape, Closing(_), _, _) -> shape
 next_shape(_, role, Element, {at, *}) -> role is (
   Operand then Path
@@ -423,12 +452,18 @@ next_shape(_, role, Element, {at, *}) -> role is (
   LambdaStart then Parameters
   _ then Mixed
 )
-next_shape(shape, role, _, {at, last_at}) -> shape is (
+next_shape(shape, role, _, {at, last_at, is_link}) -> shape is (
   Path if role is (Operand | Member) then Path
-    if role is Open(_) then Calls([at])
+    if role is Open(_) then Chain({
+      opener: at,
+      calls: 1,
+      links: if is_link then 1 else 0,
+    })
     else Mixed
-  Calls(openers) if role is (Operand | Member) then shape
-    if role is Open({touching: True, *}) then Calls(openers.append(at))
+  Chain(chain) if role is (Operand | Member | Try) then shape
+    if role is Link then Chain({links: chain.links + 1, *chain})
+    if role is Open({touching: True, *}) then
+      Chain({opener: at, calls: chain.calls + 1, *chain})
     else Mixed
   Parameters if role == LambdaEnd then Body({bars: at, block: Error(Unheld)})
     else Parameters
@@ -437,11 +472,21 @@ next_shape(shape, role, _, {at, last_at}) -> shape is (
   _ then Mixed
 )
 
+# The tokens before a call's bracket, with the `.` before its name a `Link` if a
+# split chain begins a line there. It does not if what is before is a type's name:
+# `List.range(20)` makes the value that the chain works on.
+linked : List(Piece) -> List(Piece)
+linked(pieces) -> pieces is (
+  [*_, {role: Operand, text: [first, *_], *}, {role: Member, *}, {role: Operand, *}] if !(
+    first is 'A'..'Z'
+  ) then pieces.update(pieces.size() - 2, |piece| {role: Link, *piece})
+  _ then pieces
+)
+
 next_choice : (Choice, Role, Place) -> Choice
 next_choice(choice, role, place) -> role is (
   ChoiceValue | ChoiceGuard(_) | ChoiceCase then Condition
   Consequence if choice == Condition then Result
   ChoiceElse | Leave | Separator then Absent
-  _ if place == Inside then choice
-    else Absent
+  _ if place == Inside then choice else Absent
 )

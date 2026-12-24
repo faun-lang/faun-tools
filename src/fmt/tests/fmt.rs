@@ -1,11 +1,12 @@
 //! Tests `faun-fmt`: what it writes, what it refuses, and that Faun's own
-//! sources keep their tokens and are formatted at once.
+//! sources keep their tokens and have one layout, wherever their lines break.
 
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::thread;
 
 use faun_syntax::lex::{Kind, lex};
 
@@ -127,6 +128,7 @@ fn sources_have_one_layout() {
         // A comma at the end keeps the elements apart, and nothing else does.
         ("x = [1, 2,]", "x = [\n  1,\n  2,\n]\n"),
         ("x = [\n1,\n\n2]", "x = [1, 2]\n"),
+        ("x = [1, 2 # a\n]", "x = [\n  1,\n  2,  # a\n]\n"),
         ("f(a,\n  b) -> a", "f(a, b) -> a\n"),
         ("x = [a, # b\nc]", "x = [\n  a,  # b\n  c,\n]\n"),
         ("f(a) -> (b = a b)", "f(a) -> (\n  b = a\n  b\n)\n"),
@@ -134,10 +136,13 @@ fn sources_have_one_layout() {
             "f(a)\nif a then 1\n# note\nelse 2",
             "f(a)\n  if a then 1\n  # note\n  else 2\n",
         ),
+        ("x = 1 # é\nyy = 22    # b", "x = 1  # é\nyy = 22  # b\n"),
+        // No other break stays.
         (
-            "x = 1 # é\nyy = 22    # b\n\nz = 3 # c",
-            "x = 1    # é\nyy = 22  # b\n\nz = 3  # c\n",
+            "f(a) ->\n  a\n  .b()\n  .c() &\n  a\n",
+            "f(a) -> a.b().c() & a\n",
         ),
+        ("f(a)\nif a then\n1\nelse\n2", "f(a) if a then 1 else 2\n"),
     ] {
         assert_eq!(formatted(source), expected, "{source:?}");
     }
@@ -163,16 +168,37 @@ const WIDE: &[(&str, &str)] = &[
     ("x = g(N, N, # b\n1)", "x = g(\n  N,\n  N,  # b\n  1,\n)\n"),
     ("x = g(N, N, [a, b])", "x = g(\n  N, N, [a, b]\n)\n"),
     ("import m {N, N, N}", "import m {\n  N,\n  N,\n  N,\n}\n"),
-    ("x = N == 1 & N == 2", "x = N == 1 &\n  N == 2\n"),
+    ("x = N == 1 & N == 2", "x = N == 1\n  & N == 2\n"),
     (
         "x = N.b(1).c(2).d(N, 3)",
-        "x = N.b(1)\n  .c(2)\n  .d(N, 3)\n",
+        "x = N\n  .b(1)\n  .c(2)\n  .d(N, 3)\n",
     ),
+    // The call that makes the value stays with it: one of a type's, or of a name.
+    ("x = A.b(1).c(N).d(N)", "x = A.b(1)\n  .c(N)\n  .d(N)\n"),
+    ("x = a.b.c(N).d(N)", "x = a.b\n  .c(N)\n  .d(N)\n"),
     // A chain breaks before a bracket in it, on a side of a comparison too.
     (
         "expect f(1).b(N, 2).c(N).d() == 1",
-        "expect f(1)\n  .b(N, 2)\n  .c(N)\n  .d() == 1\n",
+        "expect f(1)\n  .b(N, 2)\n  .c(N)\n  .d()\n  == 1\n",
     ),
+    // Each operator as loose as the loosest begins a line, and none that is tighter.
+    (
+        "f(a) -> a * N + a * N +\na + N",
+        "f(a) -> a * N\n  + a * N\n  + a\n  + N\n",
+    ),
+    ("expect f(N) == g(N, 1)", "expect f(N)\n  == g(N, 1)\n"),
+    // They line up with the first operand where a bracket contains nothing else.
+    (
+        "x = a | (N + (a - N) + N)",
+        "x = a | (\n  N\n  + (a - N)\n  + N\n)\n",
+    ),
+    (
+        "f(a) -> (b = N + N + N b)",
+        "f(a) -> (\n  b = N\n    + N\n    + N\n  b\n)\n",
+    ),
+    // A guard goes below its clause only if it does not fit up to `then`.
+    ("f(N) if N\nthen 12345", "f(N) if N then\n  12345\n"),
+    ("f(N, 1)\nif N(1) then 1", "f(N, 1)\n  if N(1) then 1\n"),
     (
         "f(a) if a then N else N(12)",
         "f(a)\n  if a then N\n  else N(12)\n",
@@ -227,7 +253,7 @@ const HELD: &[(&str, &str)] = &[
     // A chain, only if it does not fit on a line of its own.
     (
         "x = g(N.b(|a| N + a).c(1))",
-        "x = g(N.b(|a|\n  N + a\n).c(1))\n",
+        "x = g(\n  N\n    .b(|a| N + a)\n    .c(1)\n)\n",
     ),
     (
         "x = g(a.b(|a| N + 1).c(1234567890123456789012345678))",
@@ -362,22 +388,66 @@ fn the_formatter_is_in_its_own_layout() {
     assert_eq!(checked.status, Some(0), "{}", checked.stdout);
 }
 
+/// Puts `gap` between any two tokens that have no comment or blank line between
+/// them, but before a call's `(`, in a string, and before a `return`.
+fn rebroken(source: &str, gap: &str) -> String {
+    let mut text = String::new();
+    let mut end = 0;
+    let mut in_string = false;
+    for token in lex(source).unwrap() {
+        let start = usize::try_from(token.start).unwrap();
+        let between = &source[end..start];
+        let stays = between.contains('#') || between.matches('\n').count() > 1;
+        let is_held = in_string || token.kind == Kind::CallParen || end == 0;
+        text.push_str(match token.kind {
+            _ if stays || is_held => between,
+            Kind::KwReturn => " ",
+            _ => gap,
+        });
+        in_string = match token.kind {
+            Kind::StrStart => true,
+            Kind::StrEnd => false,
+            _ => in_string,
+        };
+        let written = token.text(source);
+        text.push_str(written);
+        end = start + written.len();
+    }
+    text
+}
+
 #[test]
-fn every_source_of_faun_keeps_its_tokens_and_is_formatted_at_once() {
+fn every_source_of_faun_has_one_layout_wherever_its_lines_break() {
     let mut sources = Vec::new();
     for directory in ["eval", "examples", "src", "std"] {
         find_sources(&faun().join(directory), &mut sources);
     }
-    let mut parsed = 0;
-    for path in sources {
-        let text = fs::read_to_string(path).unwrap();
-        // Some have syntax errors on purpose. This one is a megabyte of numbers.
-        if faun_syntax::parse(&text).is_ok() && text.len() < 1 << 20 {
-            parsed += 1;
-            formatted(&text);
+    // Some have syntax errors on purpose. This one is a megabyte of numbers.
+    let mut texts = sources
+        .into_iter()
+        .map(|path| (fs::read_to_string(&path).unwrap(), path))
+        .filter(|(text, _)| faun_syntax::parse(text).is_ok() && text.len() < 1 << 20)
+        .collect::<Vec<_>>();
+    assert!(texts.len() > 500, "{} sources found", texts.len());
+    // Each thread has large and small ones.
+    texts.sort_by_key(|(text, _)| text.len());
+    let threads = thread::available_parallelism().unwrap().get();
+    thread::scope(|scope| {
+        for first in 0..threads {
+            let texts = texts.iter().skip(first).step_by(threads);
+            scope.spawn(|| texts.for_each(|(text, path)| assert_one_layout(text, path)));
+        }
+    });
+}
+
+fn assert_one_layout(text: &str, path: &Path) {
+    let expected = formatted(text);
+    for gap in [" ", "\n"] {
+        if !text.contains("# fmt: off") {
+            let again = faun_fmt::format(path, &rebroken(text, gap)).unwrap();
+            assert_eq!(again, expected, "{}", path.display());
         }
     }
-    assert!(parsed > 500, "{parsed} sources found");
 }
 
 /// Puts each of `gaps` in turn between two tokens, but before a call's `(`, in a
@@ -428,13 +498,15 @@ fn a_comment_or_a_break_fits_between_any_tokens() {
 #[test]
 fn deep_nesting_and_long_lines_are_formatted() {
     let depth = 1_000;
-    let deep = format!("x = {}1{}\n", "(".repeat(depth), ")".repeat(depth));
+    let deep = format!("x = {}1{}", "(".repeat(depth), ")".repeat(depth));
     let long = format!("x = {}0\n", "1 + ".repeat(20_000));
-    let broken = format!("x = 1 +\n{}  0\n", "  1 +\n".repeat(19_999));
+    let broken = format!("x = 1\n{}  + 0\n", "  + 1\n".repeat(19_999));
     let here = folder("deep");
-    for (source, expected) in [(&deep, &deep), (&long, &broken)] {
-        let ran = fmt(&here, &["-"], source);
-        assert_eq!((ran.status, ran.stderr.as_str()), (Some(0), ""));
-        assert_eq!(&ran.stdout, expected);
-    }
+    let ran = fmt(&here, &["-"], &deep);
+    assert_eq!((ran.status, ran.stderr.as_str()), (Some(0), ""));
+    let written = ran.stdout.split_whitespace().collect::<String>();
+    assert_eq!(written, deep.replace(' ', ""));
+    let ran = fmt(&here, &["-"], &long);
+    assert_eq!((ran.status, ran.stderr.as_str()), (Some(0), ""));
+    assert_eq!(ran.stdout, broken);
 }

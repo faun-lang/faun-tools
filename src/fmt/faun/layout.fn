@@ -1,25 +1,39 @@
 # Writes the tokens with the space between them that the style wants.
 #
-# A line break stays where the author put one and the style allows one. The
-# indentation of a line is two spaces more than that of the line it belongs to:
-# the one with the open bracket, or the one where its expression began.
+# The width alone decides where a line is broken. The indentation of a line is two
+# spaces more than that of the line it belongs to: the one with the open bracket,
+# or the one where its expression began.
 
 import tokens {Gap.*}
 import structure {Piece, Hug.*, Role.*, Place.*, Spread.*}
-import measure {Measured, Reach, measure, worth_breaking, begins_expression, is_break}
-import notes {Note, align}
+import measure {
+  Measured,
+  Reach,
+  Operator,
+  operator_at,
+  measure,
+  worth_breaking,
+  begins_expression,
+  is_break,
+  chained,
+  tested,
+  compared,
+  unbroken,
+}
 
 export {layout}
 
 # The bracket being written: the indentation of its contents and of the line
 # that closes it. `anchor` is that of the line where the expression being written
-# began, `term` of the one where what follows its last `|` or `&` did, and
-# `operand` of the one where its last operand did. A choice's next case goes at
-# `case`, a `then` at `consequence` and its `else` at `otherwise`. `cases` is
-# whether the choice has a line for each case, and `terms` whether each `|` and
-# `&` ends a line. Operators as loose as `level`, a `strength`, or looser do, but
-# for comparisons. `comma` is whether to write a comma before the closing bracket,
-# and `settled` whether the contents are known to fit on their line.
+# began. A choice's next case goes at `case`, a `then` at `consequence` and its
+# `else` at `otherwise`. `cases` is whether the choice has a line for each case.
+#
+# `operands` are those being written, each within the one before. An operator as
+# loose as `level` or looser may begin a line, and one as loose as `aligned` is
+# then below the first operand. `sole` is whether the bracket contains one value,
+# and `statements` whether what it contains is not between commas.
+# `comma` is whether to write a comma before the closing bracket, and `settled`
+# whether the contents are known to fit on their line.
 #
 # A bracket that holds on to a block has all but the block on its own line: `held`
 # is where the block's opening bracket ends, and `bars` where those of a lambda do
@@ -29,39 +43,44 @@ Frame = {
   closing: Nat,
   contents: Nat,
   anchor: Nat,
-  term: Nat,
-  operand: Nat,
   case: Nat,
   consequence: Nat,
   otherwise: Nat,
   cases: Bool,
-  terms: Bool,
+  operands: List(Operand),
   level: Nat,
+  aligned: Nat,
+  sole: Bool,
+  statements: Bool,
   comma: Bool,
   settled: Bool,
   held: Nat,
   bars: Nat,
 }
 
+# What stands after an operator of this strength, or a whole value: where it starts
+# and the indentation of the line it starts on.
+Operand = {strength: Nat, start: Nat, line: Nat}
+
 # The widest line, in Unicode scalars, that a break is not added to.
 limit : Nat
 limit = 88
 
-# `line` is the indentation of the last line, which starts at `start` in `text`.
-# `waiting` contains the comments whose indentation depends on the next token,
-# and `noted` is whether a comment stands before that token.
+# `line` is the indentation of the last line, which starts with the token at `from`,
+# a closing bracket if `closes`. `waiting` contains the comments whose indentation
+# depends on the next token, and `noted` is whether a comment stands before that
+# token.
 State = {
   text: List(U8),
-  start: Nat,
   line: Nat,
   column: Nat,
+  from: Nat,
+  closes: Bool,
   frame: Frame,
   outer: List(Frame),
   last: Role,
-  strength: Nat,
   waiting: List({text: List(U8), gap: Gap}),
   noted: Bool,
-  notes: List(Note),
 }
 
 # Returns the source, which ends with a line break unless it is empty or its end
@@ -70,22 +89,22 @@ layout : List(Piece) -> List(U8)
 layout(pieces) -> (
   start = {
     text: [],
-    start: 0,
     line: 0,
     column: 0,
+    from: 0,
+    closes: False,
     frame: {contents: 0, *frame_at(0, Broken, False)},
     outer: [],
     last: Separator,
-    strength: 0,
     waiting: [],
     noted: False,
-    notes: [],
   }
   state = write_waiting(measure(pieces).fold(start, write), 0)
   # Of the comments, only one with a part that stays as it is has several lines.
-  ends = state.text.is_empty() |
-    pieces.last().map(|{role, text, *}| role == Note & text.contains('\n')) == Ok(True)
-  align(if ends then state.text else state.text.append('\n'), state.notes)
+  ends = state.text.is_empty()
+    | pieces.last().map(|{role, text, *}| role == Note & text.contains('\n'))
+      == Ok(True)
+  if ends then state.text else state.text.append('\n')
 )
 
 frame_at : (Nat, Spread, Bool) -> Frame
@@ -94,47 +113,34 @@ frame_at(line, spread, comma) -> {
   closing: line,
   contents: line + 2,
   anchor: line,
-  term: line,
-  operand: line,
   case: line,
   consequence: line + 2,
   otherwise: line,
   cases: False,
-  terms: False,
+  operands: [],
   level: unbroken,
+  aligned: 0,
+  sole: False,
+  statements: True,
   comma,
   settled: False,
   held: 0,
   bars: 0,
 }
 
-# The level of a value with no operator broken.
-unbroken : Nat
-unbroken = 5
-
 write : (State, Measured) -> State
-write(state, {piece: {role: Note, text, gap, *}, *}) -> (
+write(state, {piece: {role: Note, text, gap, *}, *}) ->
   if is_break(gap) | state.noted | state.text.is_empty() then {
     waiting: state.waiting.append({text, gap}),
     noted: True,
     *state,
   }
-  else {
-    notes: state.notes.append({
-      at: state.text.size(),
-      line: state.start,
-      text,
-      alone: state.last is Open(_),
-    }),
-    noted: True,
-    *state,
-  }
-)
+  else {text: state.text.concat([' ', ' ', *text]), noted: True, *state}
 write(state, token) -> (
   piece = token.piece
   state =
     if piece.role is Closing(_) & state.frame.comma then with_comma(state) else state
-  state = if breaks(state, token) then break_line(state, piece) else join(state, token)
+  state = if breaks(state, token) then break_line(state, token) else join(state, token)
   frame = decided(state, token)
   # A block that is a whole body lines up with its head, though the head is
   # several lines.
@@ -142,14 +148,13 @@ write(state, token) -> (
     if begins_expression(state.last) then state.line.min(state.frame.anchor)
     else state.line
   text = state.text.concat(piece.text)
-  tail = if frame.level == 1 then token.chain_tail else token.tail
+  tail = end_of(token.after, frame.level).min(token.after.bracket)
   bracket = opened(token, frame, {column: state.column, tail, line})
   state = {
     text: if piece.comma then text.append(',') else text,
     column: state.column + token.end - token.start,
     frame,
     last: piece.role,
-    strength: token.strength,
     noted: False,
     *state,
   }
@@ -162,17 +167,8 @@ write(state, token) -> (
   )
 )
 
-# The state with a comma after the last token, and before a comment that follows
-# it.
 with_comma : State -> State
-with_comma(state) -> (
-  end = state.text.size()
-  notes = state.notes is (
-    [*notes, note] if note.at == end then notes.append({at: end + 1, *note})
-    notes then notes
-  )
-  {text: state.text.append(','), notes, *state}
-)
+with_comma(state) -> {text: state.text.append(','), *state}
 
 # Whether the text from a token on, written at `column`, fits to `end` or to the
 # end of its line.
@@ -185,19 +181,18 @@ fits({start, line_end, *}, column, end) -> column + end.min(line_end) <= limit +
 # the bracket reaches.
 opened : (Measured, Frame, {column: Nat, tail: Nat, line: Nat}) -> Frame
 opened(token, outer, {column, tail, line}) -> token.piece.role is (
-  Open({spread: written, sequence, literals, *}) then (
-    stays = frame_at(line, written, False)
+  Open({spread: written, sequence, sole, literals, *}) then (
+    stays = {sole, statements: !sequence, *frame_at(line, written, False)}
     if outer.settled return {settled: True, *stays}
-    if written == Broken &
-      sequence &
-      literals &
-      column + tail > limit + token.start return
-      frame_at(line, Filled, False)
+    if written == Broken
+      & sequence
+      & literals
+      & column + tail > limit + token.start return frame_at(line, Filled, False)
     is_held = outer.held == token.end
     if written != Flat | (!is_held & fits(token, column, tail)) return stays
     hug(token, column, stays) is (
       Ok(frame) then frame
-      _ if token.reach.bracket == token.end then spread(token, line) else stays
+      _ if token.reach.bracket == token.end then spread(token, stays) else stays
     )
   )
   _ then frame_at(line, Flat, False)
@@ -211,144 +206,202 @@ hug(token, column, frame) -> (
   reaches = |end|
     end <= token.line_end.min(token.apart) & column + end <= limit + token.start
   # Whether the text after a position fits on a line of its own.
-  fits_below = |from|
-    is_whole &
-      token.inside <= token.apart &
-      frame.contents + token.inside <= limit + from
+  fits_below = |from| is_whole
+    & token.inside <= token.apart
+    & frame.contents + token.inside <= limit + from
   token.hug is (
-    Block({opener, loosely}) if reaches(opener) &
-      !(loosely & fits_below(token.end)) then Ok({held: opener, *frame})
-    Lambda({bars, body: Ok({opener, loosely})}) if reaches(opener) &
-      !(loosely & fits_below(bars + 1)) then Ok({held: opener, *frame})
-    Lambda({bars, body}) if reaches(bars) &
-      (is_whole | body.is_error()) &
-      token.inside >= bars + worth_breaking then Ok({bars, *frame})
+    Block({opener, loosely}) if reaches(opener)
+      & !(loosely & fits_below(token.end)) then Ok({held: opener, *frame})
+    Lambda({bars, body: Ok({opener, loosely})}) if reaches(opener)
+      & !(loosely & fits_below(bars + 1)) then Ok({held: opener, *frame})
+    Lambda({bars, body}) if reaches(bars)
+      & (is_whole | body.is_error())
+      & token.inside >= bars + worth_breaking then Ok({bars, *frame})
     _ then Error(Unheld)
   )
 )
 
 # The frame of a bracket whose contents have lines of their own: together on one if
 # they fit there.
-spread : (Measured, Nat) -> Frame
-spread(token, line) -> token.piece.role is (
-  Open({sequence: True, literals, *}) then (
+spread : (Measured, Frame) -> Frame
+spread(token, frame) -> token.piece.role is (
+  Open({sequence: True, sole, literals, *}) then (
     is_whole = token.inside <= token.line_end.min(token.apart)
-    if is_whole & line + 2 + token.inside <= limit + token.end then
-      {settled: True, *frame_at(line, Together, False)}
-    if literals then frame_at(line, Filled, True)
-    else frame_at(line, Broken, True)
+    if is_whole & frame.contents + token.inside <= limit + token.end then
+      {spread: Together, settled: True, *frame}
+    if literals then {spread: Filled, comma: True, *frame}
+    else {spread: Broken, comma: !sole, *frame}
   )
-  _ then frame_at(line, Broken, False)
+  _ then {spread: Broken, *frame}
 )
 
-# The frame with what the value from this token on needs: a line for each case,
-# or a break after its loosest operators.
+# The frame with what the value from this token on needs: a line for each case, and
+# one for each operator of the loosest kind.
 decided : (State, Measured) -> Frame
 decided({frame, *}, _) if frame.settled | frame.held != 0 then frame
-decided({frame, column, last, strength, *}, token) -> (
+decided(state, token) -> (
+  {column, last, *} = state
   {role, place, *} = token.piece
   frame =
     if role is (ChoiceValue | ChoiceGuard(_)) then
-      {cases: !fits(token, column, token.reach.item), *frame}
-    else frame
-  begins = place != Inside |
-    begins_expression(last) |
-    begins_expression(role) |
-    role == ChoiceCase
-  terms = !begins & frame.terms
-  level = if begins then unbroken
-    if strength == comparison then (if terms then 4 else unbroken)
-    if strength >= frame.level then strength
-    else frame.level
-  level = if token.fixed then level else loosest(token, column, level)
-  {level, terms: terms | level == 4, *frame}
+      {cases: has_lines(token, column), *state.frame}
+    else state.frame
+  begins = place != Inside
+    | begins_expression(last)
+    | begins_expression(role)
+    | role is (ChoiceGuard(_) | ChoiceCase)
+  frame = if begins then begun(state, frame, token) else frame
+  if token.fixed then frame else (
+    frame =
+      if token.strength == 0 then frame
+      else {
+        operands: within(frame.operands, token.strength).append({
+          strength: token.strength,
+          start: token.start,
+          line: state.line,
+        }),
+        level: if token.strength >= frame.level then token.strength else frame.level,
+        *frame,
+      }
+    {level: loosest(token, column, frame.level), *frame}
+  )
 )
 
-# The strength of a comparison, which breaks only if the line after it then fits.
-comparison : Nat
-comparison = 3
+# The frame with a value begun at a token. Its operators line up with it if it begins
+# a line and is the whole of what is there.
+begun : (State, Frame, Measured) -> Frame
+begun({last, from, *}, frame, {piece: {role, place, *}, start, reach, *}) -> (
+  is_whole = begins_expression(last) | (frame.sole & place != Inside)
+  is_value = role is (Operand | Prefix | Open(_) | Splice(_) | Section)
+  {
+    operands: [{strength: unbroken, start, line: frame.anchor}],
+    level: unbroken,
+    aligned: if from == start & is_whole & is_value then
+        reach.operators.first().map(.strength).ok_or(0)
+      else 0,
+    *frame,
+  }
+)
 
-# The level that a value needs from a token on, given the one it has. A side of a
-# comparison is broken only if it does not fit alone.
+# The operands that an operator is within, whose last its left side begins with.
+within : (List(Operand), Nat) -> List(Operand)
+within(operands, strength) -> operands.keep_if(|each| each.strength > strength)
+
+# The level that a value needs from a token on, given the one it has: that of its
+# loosest operators, unless it fits on the line to the last of them.
 loosest : (Measured, Nat, Nat) -> Nat
 loosest(token, column, level) -> (
   reach = token.reach
-  if fits(token, column, end_of(reach, level)) then level
-  if level > 4 & reach.term < reach.value then 4
-  else (
-    side = reach.comparison.min(end_of(reach, level))
-    if fits(token, column, side) then level
-    if level > 2 & reach.sum < side then 2
-    if level > 1 & reach.dots < side then 1
-    else level
+  reach.operators.find(|each| each.strength < level) is (
+    Ok(operator) if can_split(operator) & !(
+      fits(token, column, end_of(reach, level)) & is_unbroken(token, operator.last + 1)
+    ) then loosest(token, column, operator.strength)
+    _ then level
   )
 )
 
+# Whether an operator may begin a line. The one `.` of a chain does not.
+can_split : Operator -> Bool
+can_split({strength, count, *}) -> strength != chained | count > 1
+
+# Whether the text from a token to `end` has no line break that it needs.
+is_unbroken : (Measured, Nat) -> Bool
+is_unbroken({line_end, apart, *}, end) -> end <= line_end.min(apart)
+
+# Where the text ends before the next operator that may begin a line.
 end_of : (Reach, Nat) -> Nat
-end_of(reach, level) -> level is (
-  1 then reach.dot
-  2 then reach.sum
-  4 then reach.term
-  _ then reach.value
-)
+end_of({operators, value, *}, level) ->
+  operators.keep_if(|each| each.strength >= level).last().map(.at).ok_or(value)
+
+# Whether a choice has a line for each case: if it has several, or does not fit on
+# the line to the last.
+has_lines : (Measured, Nat) -> Bool
+has_lines(token, column) -> token.reach.choice.several
+  | !is_unbroken(token, token.reach.choice.last + 1)
+  | !fits(token, column, token.reach.item)
 
 # Whether a token begins a line.
 breaks : (State, Measured) -> Bool
-breaks(
-  state is {frame, last, strength, *}, token is {piece: {role, place, *}, reach, *}
-)
-  if token.breaks then True
-  if token.fixed then False
-  if role is Closing(_) then frame.spread != Flat | frame.bars != 0
-  if last is Open(_) then frame.spread != Flat
-  if frame.settled | frame.held != 0 then False
-  if last == LambdaEnd & token.start == frame.bars + 1 then True
-  if place == Element then
-    frame.spread == Broken |
-      (frame.spread == Filled & !fits(token, state.column + 1, reach.item))
-  if strength == comparison then
-    !fits(token, state.column + 1, reach.term) &
-      frame.anchor + 4 + reach.term <= limit + token.start
-  if last is Infix(_) & strength >= frame.level then True
-  if token.strength == 1 then frame.level == 1
-  else (
-    column = if token.space then state.column + 1 else state.column
-    role is (
-      ChoiceCase | ChoiceElse then frame.cases
-      Bounds if token.line_end == token.end then False
-      ChoiceGuard({clause: True}) | Bounds | Otherwise then
-        !fits(token, column, reach.item)
-      ChoiceValue if last is (Defines(_) | LambdaEnd) then
-        !fits(token, column, reach.item)
-      # A type's methods would be indented with it.
-      _ if last is Label(_) & token.line_end < reach.whole then False
-      _ if token.line_end > token.end &
-        reads_better_below(last, reach) &
-        !fits(token, column, reach.whole) then (
-        line = indentation(state, role, place)
-        if token.apart >= reach.whole & fits(token, line, reach.whole) then True
-        else (
-          level = loosest(token, column, unbroken)
-          if level != unbroken & last is (Consequence | ChoiceElse) return True
-          first = if level == unbroken then reach.bracket else end_of(reach, level)
-          !fits(token, column, first) & fits(token, line, first)
-        )
-      )
-      _ then False
-    )
+breaks(state, token) -> (
+  {frame, last, column, *} = state
+  {piece: {role, place, *}, reach, *} = token
+  column = if token.space then column + 1 else column
+  if token.breaks return True
+  if token.fixed return False
+  if last is Open(_) | role is Closing(_) return
+    frame.spread != Flat | (frame.bars != 0 & !(last is Open(_)))
+  if frame.settled | frame.held != 0 return False
+  if last == LambdaEnd & token.start == frame.bars + 1 return True
+  if place == Element return
+    frame.spread == Broken | (frame.spread == Filled & !fits(token, column, reach.item))
+  if token.strength != 0 return breaks_operator(state, token, column)
+  role is (
+    ChoiceCase | ChoiceElse then frame.cases
+    ChoiceGuard({clause: True}) if reach.choice.last != 0 then has_lines(token, column)
+      else !fits(token, column, reach.value)
+    Bounds if token.line_end == token.end then False
+    Bounds | Otherwise then !fits(token, column, reach.item)
+    ChoiceValue if last is (Defines(_) | LambdaEnd) then has_lines(token, column)
+    _ then
+      reads_better_below(last, token)
+      & !fits(token, column, reach.whole)
+      & goes_below(token, column, {last, line: indentation(state, token)})
   )
+)
+
+# Whether an operator begins a line. One that is alone does if the operand after it
+# then fits there, and otherwise stays before a bracket that can be broken.
+breaks_operator : (State, Measured, Nat) -> Bool
+breaks_operator(state, token, column) -> (
+  {strength, reach, start, *} = token
+  operands = state.frame.operands
+  operator = operator_at(reach, strength, start)
+  if strength < state.frame.level return False
+  if operator.count > 1 | operands.any(|each| each.strength == strength) return True
+  if strength == chained return False
+  holds = operator.held != 0 & fits(token, column, operator.held)
+  is_below = within(operands, strength).last().map(.start).ok_or(0) < state.from
+  if is_below then
+    !(state.closes & (strength == compared | strength == tested))
+    | !(holds | fits(token, column, operator.end))
+  else !holds | (
+    is_unbroken(token, operator.end)
+    & fits(token, indentation(state, token), operator.end)
+  )
+)
+
+# Whether a value that does not fit after the token before it goes on the next line,
+# at `line`: if it fits there, or its first part does and does not fit here. What
+# follows a `then` or an `else` is not split at an operator on its line.
+goes_below : (Measured, Nat, {last: Role, line: Nat}) -> Bool
+goes_below(token, column, {last, line}) -> (
+  reach = token.reach
+  if is_unbroken(token, reach.whole) & fits(token, line, reach.whole) return True
+  {end, splits} = first_part(token, column, line)
+  (splits & last is (Consequence | ChoiceElse))
+    | (!fits(token, column, end) & fits(token, line, end))
+)
+
+# Where the first part of a value ends that is too wide for a line, and whether that
+# is at an operator.
+first_part : (Measured, Nat, Nat) -> {end: Nat, splits: Bool}
+first_part(token, column, line) -> token.reach.operators.first() is (
+  Ok(operator) if can_split(operator) then (
+    {at, end, count, held, *} = operator
+    holds = count == 1 & held != 0 & fits(token, column, held)
+    if holds & line + end > limit + at then {end: held, splits: False}
+    else {end: at, splits: True}
+  )
+  _ then {end: token.reach.bracket, splits: False}
+)
 
 # Whether the value after a token goes on the next line before it breaks.
-reads_better_below : (Role, Reach) -> Bool
-reads_better_below(last, reach) -> last is (
-  Defines({arrow: True}) |
-    Consequence |
-    ChoiceElse |
-    LambdaEnd |
-    Leave |
-    Label({field: False}) then True
-  Defines(_) then
-    reach.dots.min(reach.sum) >= reach.whole & reach.bracket >= reach.whole
+reads_better_below : (Role, Measured) -> Bool
+reads_better_below(last, {line_end, reach, *}) -> last is (
+  Defines({arrow: True}) | Consequence | ChoiceElse | LambdaEnd | Leave then True
+  # A type's methods would be indented with it.
+  Label({field: False}) then line_end >= reach.whole
+  Defines(_) then reach.bracket >= reach.whole & !reach.operators.any(can_split)
   _ then False
 )
 
@@ -362,22 +415,20 @@ leave(state) -> {
   *state,
 }
 
-break_line : (State, Piece) -> State
-break_line(state, {role, place, gap, *}) -> (
-  line = indentation(state, role, place)
-  keeps_blank = !(role is Closing(_)) &
-    (
-      state.noted |
-        (place != Inside & !(state.last is Open(_)) & state.frame.spread != Filled)
-    )
-  state = write_waiting(
-    state,
-    if role is Closing(_) then state.frame.contents else line,
-  )
+break_line : (State, Measured) -> State
+break_line(state, token) -> (
+  {role, place, gap, *} = token.piece
+  line = indentation(state, token)
+  frame = state.frame
+  closes = role is Closing(_)
+  keeps_blank = frame.statements
+    & (state.noted | (place is (Line | Definition) & !(state.last is Open(_))))
+    & !closes
+  state = write_waiting(state, if closes then frame.contents else line)
   text = new_line(state.text, line, if keeps_blank then gap else LineBreak)
   frame =
-    if place != Inside | begins_expression(state.last) then {anchor: line, *state.frame}
-    else state.frame
+    if place != Inside | begins_expression(state.last) then {anchor: line, *frame}
+    else frame
   frame = role is (
     ChoiceValue | ChoiceGuard(_) | ChoiceCase then
       {anchor: line, *choice_at(frame, line, line + 2)}
@@ -385,30 +436,21 @@ break_line(state, {role, place, gap, *}) -> (
     Consequence then {otherwise: line, *frame}
     _ then frame
   )
-  {
-    text,
-    start: text.size() - line,
-    line,
-    column: line,
-    frame: with_operand(frame, state.last, place, line),
-    *state,
-  }
+  {text, line, column: line, from: token.start, closes, frame, *state}
 )
 
-indentation : (State, Role, Place) -> Nat
-indentation({frame, last, *}, role, place)
+indentation : (State, Measured) -> Nat
+indentation({frame, *}, {piece: {role, place, *}, strength, *})
   if role is Closing(_) then frame.closing
   if place != Inside then frame.contents
   if role == ChoiceCase then frame.case
   if role == ChoiceElse then frame.otherwise
   if role == Consequence then frame.consequence
-  if role == Member then frame.operand + 2
-  if is_tight(last) | is_tight(role) then frame.term + 2
+  if strength != 0 & within(frame.operands, strength).last() is Ok(operand) then (
+    is_aligned = operand.strength == unbroken & strength == frame.aligned
+    if is_aligned & strength != chained then operand.line else operand.line + 2
+  )
   else frame.anchor + 2
-
-# Whether a line broken at this operator belongs to the line of its term.
-is_tight : Role -> Bool
-is_tight(role) -> role is (Infix({loose: False}) | Tests)
 
 join : (State, Measured) -> State
 join(state, {piece: {role, place, *}, space, *}) -> (
@@ -422,7 +464,7 @@ join(state, {piece: {role, place, *}, space, *}) -> (
   {
     text: if space then state.text.append(' ') else state.text,
     column: if space then state.column + 1 else state.column,
-    frame: with_operand(frame, state.last, place, state.line),
+    frame,
     *state,
   }
 )
@@ -431,21 +473,10 @@ join(state, {piece: {role, place, *}, space, *}) -> (
 choice_at : (Frame, Nat, Nat) -> Frame
 choice_at(frame, case, consequence) -> {case, consequence, otherwise: case, *frame}
 
-# The frame with what begins at a token on a line of this indentation.
-with_operand : (Frame, Role, Place, Nat) -> Frame
-with_operand(frame, last, place, line)
-  if place != Inside | begins_expression(last) | last == Infix({loose: True}) then
-    {term: line, operand: line, *frame}
-  if ends_operand(last) | last == Member then frame
-  else {operand: line, *frame}
-
-ends_operand : Role -> Bool
-ends_operand(role) -> role is (Operand | Closing(_) | Try | Splice({opens: False, *}))
-
 write_waiting : (State, Nat) -> State
 write_waiting(state, line) -> {
   text: state.waiting.with_index().fold(state.text, |text, (index, note)| (
-    keeps_blank = index > 0 | !(state.last is Open(_))
+    keeps_blank = state.frame.statements & (index > 0 | !(state.last is Open(_)))
     new_line(text, line, if keeps_blank then note.gap else LineBreak).concat(note.text)
   )),
   waiting: [],

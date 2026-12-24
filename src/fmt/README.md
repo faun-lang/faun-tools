@@ -15,44 +15,18 @@ and left as it is.
 
 ## The layout
 
-**A line has 88 columns.** A column is one Unicode scalar.
+**A line has 88 columns.** A column is one Unicode scalar. The width alone decides
+where a line breaks, as in Black: your own breaks are not kept, so a source has one
+layout however it was typed. These are kept:
 
-- **Between commas,** the width alone decides. The contents of a bracket are on
-  its line if they fit there, and otherwise together on a line of their own.
-  Where that is too long, each has a line, with a comma after the last. Numbers
-  and characters, and tuples of them, fill lines instead.
-- **A call holds on to what it ends with.** A lambda, a record, a list or a block
-  that is its last argument opens on the line of the call and closes with it, if
-  the text before fits there. A lambda's body that is none of these goes below
-  its bars, and the `)` on a line of its own:
+- the comments, and what stands on a line of its own beside them;
+- the statements of a block, one to a line;
+- a comma before a closing bracket, as in `[a, b,]`, which keeps the elements apart
+  though they would fit;
+- a blank line between statements, or between definitions. More than one is one.
 
-  ```faun
-  main!(Host({
-    stdin: Stdin,
-    stdout: Stdout,
-  }))
-
-  sums = rows.fold(0, |sum, row|
-    sum + row.width * row.height
-  )
-  ```
-
-- **A bracket that contains only another** takes no lines of its own: `Ok(walk(`
-  opens both, and `))` closes them.
-- **A comma before a closing bracket,** as in `[a, b,]`, keeps the elements apart
-  though they would fit.
-- **A block of two lines or more** has a line for each, and so have arms.
-- **Your break stays** outside commas: after an operator, an arrow, `=`, `then`,
-  `else` or a lambda's bars, and before an operator, a `.`, `if`, `then` or
-  `else`. Any other is removed.
-- **Indentation** is two spaces more than the line it belongs to: the one with
-  the open bracket, or the one where the expression began. A case of a choice
-  lines up with its first `if`.
-- **At most one blank line** stands between lines, and none just inside a
-  bracket.
-- **A comment** on its own line has the indentation of the line below it. One
-  after code stands two spaces from it, in one column where neighbouring lines
-  have one each. A comment has no part in how wide its line is.
+**A comment** on its own line has the indentation of the line below it. One after code
+stands two spaces from it. A comment has no part in how wide its line is.
 
 It changes nothing else: no order, no spelling, no text of a comment or string.
 
@@ -75,32 +49,80 @@ brackets.
 
 ### A line that is too wide
 
-Each step is taken only where the line, or what is left of it, is still too wide:
+The examples are broken as wider ones are.
 
-1. **What follows `->`, `then`, `else`, a lambda's bars or a signature's `:`** goes
-   on the next line, if that is enough. A clause's `if`, a signature's `where`
-   and the `else` of `else return` go there too.
-2. **A choice** gets a line for each case, and begins on a line of its own after
-   `=`, `->` or a lambda's bars.
-3. **The loosest operators** each end a line: `&` and `|`, then a comparison, then
-   `+` and `-`. A comparison does only if its right side then fits.
-4. **A chain** of two calls or more on the result of another gets a line for each.
-5. **The first bracket that does not fit** is broken, as above, unless its
-   contents are under ten columns. A call holds on to a tuple only if that is too
-   long for a line of its own, and to a record or a list only if no other argument
-   is a tuple, a record or a list. A chain in a bracket stays on its line if one
-   of its calls holds on to an argument and the chain is too long for a line of
-   its own.
+- **Operators begin a line.** Where an expression does not fit, each operator as loose
+  as its loosest has a line, two spaces in. They line up with the first operand where
+  that begins a line and a bracket contains nothing else:
+
+  ```faun
+  block_size(c, width) -> c.time * width
+    + c.time
+    + c.kinds * 6
+
+  sign | (
+    (U64.wrap(biased - floor - 1) << (fmt.precision - 1))
+    + (r >> drop)
+    + round_up(r, drop)
+  )
+  ```
+
+  One that is alone stays before a bracket that can be broken, as in `sign | (`,
+  unless what follows it fits on a line of its own.
+- **A chain** of two calls or more has a line for each, below the value it works on.
+  The call that makes the value stays with it: one after a name with a capital, such
+  as `List.range(20)`, or after no `.` at all. So do the names before the first call,
+  as in `state.names`:
+
+  ```faun
+  see_through = plain
+    .keep(33)
+    .concat(palette)
+    .concat(chunk("tRNS", [128]))
+  ```
+
+- **What follows `->`, `then`, `else`, `return`, a lambda's bars or a signature's `:`**
+  goes on the next line, if it fits there whole. So does a choice after `=`.
+- **A choice** has a line for each case if it has several or does not fit. Arms always
+  have. A clause's guard stays on the clause's line if it fits there up to `then`:
+
+  ```faun
+  offered(state) if is_drawable(state) & !state.is_offered then
+    {is_offered: True, *state}
+  ```
+
+- **What a bracket contains** goes together on a line of its own, and where that is too
+  long each element has a line, with a comma after the last of several. Numbers and
+  characters, and tuples of them, fill lines instead. The names of an `import` or an
+  `export` are elements like others.
+- **A call holds on to what it ends with.** A lambda, a record, a list or a block that
+  is its last argument opens on the line of the call and closes with it, if the text
+  before fits there. So does a call that is the only argument: `Ok(walk(` opens both,
+  and `))` closes them. A lambda's body that is none of these goes below its bars, and
+  the `)` on a line of its own:
+
+  ```faun
+  main!(Host({
+    stdin: Stdin,
+    stdout: Stdout,
+  }))
+
+  sums = rows.fold(0, |sum, row|
+    sum + row.width * row.height
+  )
+  ```
+
+  It does not hold on to a tuple that fits on a line of its own, nor to a record or a
+  list if another argument is a tuple, a record or a list.
 
 A string, and a line with none of these, stays as wide as it is.
 
 ## How it works
 
 The layout is decided by a Faun program, in [`faun`](faun). `tokens` splits the
-source, `structure` finds what each token is for, `measure` finds how far the
-text after each reaches before it may break, `layout` writes them with the space
-between, and `notes` places the comments that follow code. Each is a walk or two
-over a list. There is no syntax tree: in Faun's grammar the token before and the
+source, `structure` finds what each token is for, `measure` finds how far the text after each token reaches
+before it may break, and `layout` writes them with the space between. Each is a walk
+or two over a list. There is no syntax tree: in Faun's grammar the token before and the
 bracket around say what a token does. So a file nests as deeply as it likes, and
 the time is linear.
 
