@@ -1,0 +1,42 @@
+lint: this is how far apart two numbers are
+ --> a_difference_in_either_order.fn:4:16
+  |
+4 | apart(a, b) -> if a > b then a - b else b - a
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `a.distance(b)`
+
+lint: this is how far apart two numbers are
+ --> a_difference_in_either_order.fn:7:19
+  |
+7 | gap(low, high) -> if low <= high then high - low else low - high
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `low.distance(high)`
+
+lint: this is how far apart two numbers are
+  --> a_difference_in_either_order.fn:10:16
+   |
+10 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `p.x.distance(q.x)`
+
+lint: this is how far apart two numbers are
+  --> a_difference_in_either_order.fn:10:45
+   |
+10 | steps(p, q) -> (p.x - q.x) + (q.x - p.x) + ((p.y - q.y) + (q.y - p.y))
+   |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `p.y.distance(q.y)`
+
+lint: this is how far apart two numbers are
+  --> a_difference_in_either_order.fn:13:21
+   |
+13 | far(a, b, most) -> (if a < b then b - a else a - b) > most
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `a.distance(b)`
+
+error: the package has 5 lints
+  = help: pass `--fix` to fix all

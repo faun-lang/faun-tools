@@ -171,7 +171,7 @@ rest(ns, count) -> (
 )
 
 plain : List(Nat) -> List(Nat)
-plain(ns) -> ns.drop(1).keep(2)
+plain(ns) -> ns.keep(2).drop(1)
 
 prices : (Set(Nat), List(Nat)) -> Set(Nat)
 prices(known, ns) -> (

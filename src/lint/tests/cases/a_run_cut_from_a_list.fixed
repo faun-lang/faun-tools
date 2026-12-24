@@ -1,0 +1,32 @@
+export {bounded, cut, ends, field, runs, taken}
+
+field : (List(U8), Nat, Nat) -> List(U8)
+field(bytes, at, end) -> bytes.slice(at + 4, end - at)
+
+runs : List(List(Nat)) -> List(List(Nat))
+runs(rows) -> rows.map(.slice(1, 2))
+
+cut : List(Nat) -> List(Nat)
+cut(ns) -> (
+  ns
+    .map(|n| n * 2)
+    .slice(ns.size() / 2, 3)
+    .reverse()
+)
+
+# The other order counts from the start of the list, and a `drop` that has a name
+# may say more than its position.
+ends : List(Nat) -> List(Nat)
+ends(ns) -> ns.keep(3).drop(1)
+
+bounded : List(Nat) -> List(Nat)
+bounded(ns) -> ns.drop(1).keep_while(|n| n < 3)
+
+taken : List(Nat) -> (List(Nat), Nat)
+taken(ns) -> (
+  body = ns.drop(2)
+  (body.keep(4), body.size())
+)
+
+expect field([1, 2, 3, 4, 5, 6, 7], 0, 2) == [5, 6] & runs([[1, 2, 3, 4]]) == [[2, 3]]
+expect cut([1, 2, 3]) == [6, 4] & ends([1, 2, 3, 4]) == [2, 3]

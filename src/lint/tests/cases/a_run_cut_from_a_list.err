@@ -1,0 +1,26 @@
+lint: this `drop` then `keep` is one method
+ --> a_run_cut_from_a_list.fn:4:32
+  |
+4 | field(bytes, at, end) -> bytes.drop(at + 4).keep(end - at)
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `slice(at + 4, end - at)`
+
+lint: this `drop` then `keep` is one method
+ --> a_run_cut_from_a_list.fn:7:25
+  |
+7 | runs(rows) -> rows.map(.drop(1).keep(2))
+  |                         ^^^^^^^^^^^^^^^
+  |
+  = help: write `slice(1, 2)`
+
+lint: this `drop` then `keep` is one method
+  --> a_run_cut_from_a_list.fn:13:6
+   |
+13 |     .drop(ns.size() / 2)
+   |      ^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `slice(ns.size() / 2, 3)`
+
+error: the package has 3 lints
+  = help: pass `--fix` to fix all

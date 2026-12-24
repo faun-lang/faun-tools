@@ -18,6 +18,90 @@ pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         .or_else(|| prefix(facts, expr))
         .or_else(|| repeated(facts, expr))
         .or_else(|| collection(facts, expr))
+        .or_else(|| slice(facts, expr))
+        .or_else(|| distance(facts, expr))
+}
+
+/// `xs.drop(at).keep(n)` is `xs.slice(at, n)`.
+fn slice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let kept = call(facts, expr)?;
+    let dropped = call(facts, kept.receiver)?;
+    let is_cut =
+        facts.called(expr) == Some("List.keep") && facts.called(kept.receiver) == Some("List.drop");
+    if !is_cut || facts.defines(expr, "List.keep", "slice") {
+        return None;
+    }
+    let argument = |call: &Call| match facts.tree()[call.arguments] {
+        [only] => Some(facts.text(only)),
+        _ => None,
+    };
+    let text = format!("slice({}, {})", argument(&dropped)?, argument(&kept)?);
+    let span = dropped.name.0.through(facts.span(expr));
+    Some(Finding {
+        span,
+        message: "this `drop` then `keep` is one method".to_owned(),
+        help: format!("write `{text}`"),
+        fix: Some(vec![Edit { span, text }]),
+    })
+}
+
+/// `if a > b then a - b else b - a` is `a.distance(b)`, as is
+/// `(a - b) + (b - a)` on a `Nat`, whose difference stops at zero.
+fn distance(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let difference = |expr| match facts.bare(expr) {
+        ExprKind::Binary {
+            op: BinaryOp::Subtract,
+            left,
+            right,
+        } => Some((left, right)),
+        _ => None,
+    };
+    let same = |a, b| facts.text(a) == facts.text(b);
+    let (a, b) = match facts.kind(expr) {
+        ExprKind::If { condition, yes, no } => {
+            let ExprKind::Binary { op, left, right } = facts.bare(condition) else {
+                return None;
+            };
+            let (more, less) = match op {
+                BinaryOp::Greater | BinaryOp::GreaterEqual => (left, right),
+                BinaryOp::Less | BinaryOp::LessEqual => (right, left),
+                _ => return None,
+            };
+            let (first, second) = difference(yes)?;
+            if !same(first, more) || !same(second, less) {
+                return None;
+            }
+            let (first, second) = difference(no)?;
+            (same(first, less) && same(second, more)).then_some((left, right))?
+        }
+        ExprKind::Binary {
+            op: BinaryOp::Add,
+            left,
+            right,
+        } if facts.is_natural(expr) => {
+            let ((a, b), (back, from)) = (difference(left)?, difference(right)?);
+            (same(a, from) && same(b, back)).then_some((a, b))?
+        }
+        _ => return None,
+    };
+    // The distance of two `Int`s is a `Nat`.
+    let ty = facts.ty(expr)?;
+    let is_int = matches!(ty.view(), View::Named(name, _) if facts.standard(name) == Some("Int"));
+    if !facts.is_integer(ty)
+        || is_int
+        || facts.has_effect(expr)
+        || facts.function("distance").is_some()
+        || matches!(facts.bare(a), ExprKind::Number(_))
+    {
+        return None;
+    }
+    let text = format!(
+        "{}.distance({})",
+        facts.at_least(a, Level::Postfix),
+        facts.text(b)
+    );
+    let message = "this is how far apart two numbers are".to_owned();
+    Some(facts.replaced(expr, message, text, Level::Postfix))
 }
 
 pub(super) struct Call {
