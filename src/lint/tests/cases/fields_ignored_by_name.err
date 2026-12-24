@@ -30,6 +30,14 @@ lint: this pattern ignores 4 fields by name
    |
    = help: write `_` for them
 
+lint: one of these arms only returns `False`
+  --> fields_ignored_by_name.fn:18:15
+   |
+18 | warm(kiln) -> kiln is (
+   |               ^^^^^^^^^
+   |
+   = help: write `kiln is Lit({heat, fuel: _, since: _}) & heat > 100`
+
 lint: this pattern ignores 2 fields by name
   --> fields_ignored_by_name.fn:19:7
    |
@@ -46,5 +54,5 @@ lint: this pattern ignores 2 fields by name
    |
    = help: write `*` for them
 
-error: the package has 6 lints
+error: the package has 7 lints
   = help: pass `--fix` to fix all

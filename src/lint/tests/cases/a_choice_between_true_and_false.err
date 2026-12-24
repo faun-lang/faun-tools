@@ -30,5 +30,21 @@ lint: these arms return whether a pattern matches
    |
    = help: write `!(r is (Ok(_) | Error(Closed)))`
 
-error: the package has 4 lints
+lint: one of these arms only returns `False`
+  --> a_choice_between_true_and_false.fn:32:19
+   |
+32 | is_long(found) -> found is (
+   |                   ^^^^^^^^^^
+   |
+   = help: write `found is Ok(xs) & (xs.size() > 9 | xs.is_empty())`
+
+lint: one of these arms only returns `False`
+  --> a_choice_between_true_and_false.fn:38:19
+   |
+38 | rises(found) -> !(found is (
+   |                   ^^^^^^^^^^
+   |
+   = help: write `found is Ok((a, b)) & a < b`
+
+error: the package has 6 lints
   = help: pass `--fix` to fix all

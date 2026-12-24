@@ -1,4 +1,4 @@
-use faun_frontend::ast::{Arm, BinaryOp, ExprId, ExprKind, Pattern, UnaryOp};
+use faun_frontend::ast::{Arm, BinaryOp, ExprId, ExprKind, Pattern, PatternId, UnaryOp};
 
 use super::Finding;
 use crate::facts::{Facts, Level};
@@ -58,6 +58,7 @@ pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
                 return None;
             };
             matched(facts, expr, value, [&first, &second])
+                .or_else(|| tested_within(facts, expr, value, [&first, &second]))
         }
         _ => None,
     }
@@ -93,6 +94,68 @@ fn matched(facts: &Facts<'_>, expr: ExprId, value: ExprId, arms: [&Arm; 2]) -> O
     } else {
         facts.replaced(expr, message, format!("!({test})"), Level::Prefix)
     })
+}
+
+/// `value is (Ok(x) then x > 1 Error(_) then False)` is
+/// `value is Ok(x) & x > 1`.
+fn tested_within(
+    facts: &Facts<'_>,
+    expr: ExprId,
+    value: ExprId,
+    arms: [&Arm; 2],
+) -> Option<Finding> {
+    let result = |arm: &Arm| {
+        arm.results
+            .otherwise
+            .filter(|_| arm.results.guarded.is_empty())
+    };
+    let returns_false = |arm| facts.boolean(result(arm)?).map(|value| !value);
+    let [first, second] = arms;
+    let arm = if returns_false(second) == Some(true) {
+        first
+    } else if returns_false(first) == Some(true) && excludes(facts, first.pattern, second.pattern) {
+        second
+    } else {
+        return None;
+    };
+    let test = result(arm)?;
+    let is_plain = !facts.has_effect(test)
+        && !facts.text(expr).contains('?')
+        && facts.level(test) != Level::Whole
+        && !facts.text(test).contains('\n');
+    if !is_plain || matches!(facts.tree()[arm.pattern], Pattern::Or { .. }) {
+        return None;
+    }
+    let mut right = facts.text(test).to_owned();
+    if matches!(
+        facts.kind(test),
+        ExprKind::Binary {
+            op: BinaryOp::Or | BinaryOp::Xor,
+            ..
+        }
+    ) {
+        right = format!("({right})");
+    }
+    let pattern = facts.tree()[arm.pattern].span().text(facts.source);
+    let left = facts.at_least(value, Level::Comparison);
+    let message = "one of these arms only returns `False`".to_owned();
+    Some(facts.replaced(
+        expr,
+        message,
+        format!("{left} is {pattern} & {right}"),
+        Level::Connective,
+    ))
+}
+
+/// Whether nothing matches both of two patterns.
+fn excludes(facts: &Facts<'_>, first: PatternId, second: PatternId) -> bool {
+    let name = |pattern| match facts.tree()[pattern] {
+        Pattern::Constructor { name, .. } => Some(name.text(facts.source)),
+        _ => None,
+    };
+    name(first)
+        .zip(name(second))
+        .is_some_and(|(first, second)| first != second)
 }
 
 /// `test.not()` is `!test`, `a.compare(b).lt()` is `a < b`, and

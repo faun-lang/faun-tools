@@ -15,10 +15,7 @@ named : (Box, Str) -> Bool
 named({label: "crate", *}, _) -> True
 named(_, name) -> name.is_empty()
 
-warm(kiln) -> kiln is (
-  Lit({heat, *}) then heat > 100
-  Cold then False
-)
+warm(kiln) -> kiln is Lit({heat, *}) & heat > 100
 
 corner : List((Box, Nat)) -> Nat
 corner([({width: 0, depth, *}, _), *_]) -> depth

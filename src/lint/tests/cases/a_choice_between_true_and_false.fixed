@@ -1,4 +1,4 @@
-export {even, odd, found, missing, few, picked}
+export {agrees!, even, few, found, is_long, missing, odd, other_than_zero, parses, picked, rises}
 
 even : Nat -> Bool
 even(n) -> n % 2 == 0
@@ -21,3 +21,29 @@ few(r) -> r is (
 
 picked : (Bool, Bool) -> Bool
 picked(a, b) -> if a then True else b
+
+is_long : Result(List(Nat), Str) -> Bool
+is_long(found) -> found is Ok(xs) & (xs.size() > 9 | xs.is_empty())
+
+rises : Result((Nat, Nat), Str) -> Bool
+rises(found) -> !(found is Ok((a, b)) & a < b)
+
+# The second pattern matches more than the first leaves, a branch returns
+# early, and an effect cannot be skipped.
+other_than_zero : (Nat, Nat) -> Bool
+other_than_zero(n, m) -> n is (
+  0 then False
+  k then k < m
+)
+
+parses : (Result(Str, Str), Nat) -> Result(Bool, _)
+parses(found, n) -> Ok(found is (
+  Ok(text) then Nat.from_str(text)? > n
+  Error(_) then False
+))
+
+agrees! : (Nat => Bool, Result(Nat, Str)) => Bool
+agrees!(ask!, found) -> found is (
+  Ok(n) then ask!(n)
+  Error(_) then False
+)
