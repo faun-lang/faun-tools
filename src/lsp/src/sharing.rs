@@ -18,6 +18,16 @@ use crate::packages::Sharing;
 use crate::text::Text;
 use crate::workspace::{Opened, Workspace};
 
+pub(crate) struct Package {
+    pub(crate) root: PathBuf,
+    /// The modules that write the name, where an error could hide what it
+    /// means. Those of the package that declares it are not among them, nor is
+    /// one that an earlier package has too.
+    pub(crate) modules: BTreeSet<PathBuf>,
+    /// None where there are none of those, or the package cannot be surveyed.
+    pub(crate) named: Option<Named>,
+}
+
 /// A name in one survey.
 #[derive(Clone)]
 pub(crate) struct Named {
@@ -32,6 +42,9 @@ struct Declaration {
     path: PathBuf,
     at: Span,
     is_public: bool,
+    /// A bound can need a method, and `Shape.*` bring a constructor, where
+    /// neither is written.
+    is_member: bool,
 }
 
 impl Named {
@@ -100,6 +113,7 @@ impl Named {
             at: first.name,
             // Whoever has a value can call its methods.
             is_public: is_method || is_exported,
+            is_member: first.owner.is_some(),
         })
     }
 
@@ -127,30 +141,39 @@ impl Named {
     }
 }
 
-/// What `named` is in the package of `path`, and in each other that uses it.
-pub(crate) fn packages(workspace: &mut Workspace, named: &Named) -> Vec<Named> {
-    let mut found = vec![named.clone()];
-    let Some(declared) = named.shared(workspace) else {
-        return found;
+/// The packages that can use what `named` is in the package of `path`, which
+/// is the first.
+pub(crate) fn packages(workspace: &mut Workspace, path: &Path, named: &Named) -> Vec<Package> {
+    let mut own = Package {
+        root: workspace.root_of(path),
+        modules: BTreeSet::new(),
+        named: Some(named.clone()),
     };
+    let Some(declared) = named.shared(workspace) else {
+        return vec![own];
+    };
+    let mut sharing = workspace.sharing(&declared.path);
+    let home = sharing[0].root.clone();
     let mut known = Known {
-        names: BTreeSet::new(),
+        names: named.written().collect(),
         modules: BTreeSet::new(),
     };
+    if own.root != home
+        && let Some(at) = sharing.iter().position(|sharing| sharing.root == own.root)
+    {
+        own.modules = known.unread(workspace, sharing.remove(at).modules);
+    }
     known.read(named);
-    let mut sharing = workspace.sharing(&declared.path);
     // The greatest say what the others are made of, which spares their surveys.
-    sharing.sort_by_key(|sharing| Reverse(sharing.modules.len()));
-    for Sharing { root, modules } in sharing {
-        if known.unread(workspace, modules).is_empty() {
-            continue;
-        }
-        if let Some(named) = Named::in_package(workspace, &root, &declared) {
-            known.read(&named);
-            found.push(named);
+    sharing.sort_by_key(|Sharing { root, modules }| (*root != home, Reverse(modules.len())));
+    let mut packages = vec![own];
+    for sharing in sharing {
+        if sharing.root != packages[0].root {
+            let is_home = sharing.root == home;
+            packages.extend(known.package(workspace, sharing, &declared, is_home));
         }
     }
-    found
+    packages
 }
 
 /// What the packages surveyed so far say of a name.
@@ -179,5 +202,37 @@ impl Known {
             !self.modules.contains(path) && workspace.text(path).is_some_and(is_written)
         });
         modules
+    }
+
+    /// Surveys a package that shares the name's, if it could use the name. None
+    /// where nothing it says could depend on what the name is.
+    fn package(
+        &mut self,
+        workspace: &mut Workspace,
+        Sharing { root, modules }: Sharing,
+        declared: &Declaration,
+        is_home: bool,
+    ) -> Option<Package> {
+        let mut modules = self.unread(workspace, modules);
+        if modules.is_empty() {
+            let is_affected = is_home || declared.is_member;
+            return is_affected.then_some(Package {
+                root,
+                modules,
+                named: None,
+            });
+        }
+        let named = Named::in_package(workspace, &root, declared);
+        if let Some(named) = &named {
+            self.read(named);
+            if is_home {
+                modules.clear();
+            }
+        }
+        Some(Package {
+            root,
+            modules,
+            named,
+        })
     }
 }

@@ -1,35 +1,30 @@
 //! Renaming what a name means, wherever it is written.
 //!
-//! The rules of scope do not decide here whether the new name is free. The
-//! package is analyzed again as it would be written, and the rename is
-//! rejected unless each place still means the one thing, and nothing else does.
+//! The rules of scope do not decide here whether the new name is free. Each
+//! package that has the name is analyzed again as it would be written, and the
+//! rename is rejected unless each place still means the one thing, and nothing
+//! else does.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use faun_frontend::diagnostic::Severity;
+use faun_frontend::Diagnostic;
+use faun_frontend::modules::LoadedModule;
 use faun_frontend::packages::OpenFiles;
 use faun_frontend::uses::Meaning;
 use faun_syntax::Span;
 use faun_syntax::ast::{ExprId, ExprKind, Name, Pattern, PatternId, Tree};
+use faun_syntax::lex::lex;
 use faun_syntax::visit::{Visit, walk_expr, walk_pattern};
 use serde_json::{Value, json};
 
 use crate::analysis::{Analysis, Within};
 use crate::brackets::{is_in_name, is_in_name_or_effect};
-use crate::sharing::Named;
-use crate::text::bounds;
-use crate::workspace::{Checked, Opened, Workspace};
-
-/// The places to rename in each file, in order.
-type Places = BTreeMap<PathBuf, Vec<Place>>;
-
-#[derive(Clone, Copy, Debug)]
-struct Place {
-    at: Span,
-    /// `{name}` in a record or its pattern, which stands for `{name: name}`.
-    is_shorthand: bool,
-}
+use crate::paths::{canonical, uri_of};
+use crate::sharing::{self, Named, Package};
+use crate::text::{Text, bounds};
+use crate::workspace::{Opened, Workspace};
 
 /// What is renamed, if it can be: where the name is and its text.
 pub(crate) fn prepare(opened: &Opened<'_>, offset: Option<usize>) -> Result<Within<Span>, String> {
@@ -61,9 +56,6 @@ pub(crate) fn prepare(opened: &Opened<'_>, offset: Option<usize>) -> Result<With
     if workspace.is_downloaded(path) {
         return Err("this name is declared in a downloaded package".to_owned());
     }
-    if !is_own {
-        return Err("this name is declared in another package".to_owned());
-    }
     let source = analysis.survey.source(module).text();
     if !found.span.text(source).chars().all(is_in_name_or_effect) {
         return Err("there is no name to rename here".to_owned());
@@ -83,16 +75,37 @@ pub(crate) fn rename(
     let opened = workspace.opened(path);
     let opened = opened.ok_or("this file's package cannot be analyzed")?;
     let Within { module, at } = prepare(&opened, Some(offset))?;
-    let old = at
-        .text(opened.analysis.survey.source(module).text())
-        .to_owned();
+    let old = at.text(opened.analysis.survey.source(module).text());
+    let old = old.to_owned();
     check_name(&old, new)?;
-    let named = Named::at(&opened, offset);
-    let found = named.map_or_else(Vec::new, |named| named.places(true));
-    let places = places(opened.analysis, &found, &old);
-    let edits = edits(&opened, &places, new)?;
-    check_renamed(workspace, path, &places, new, found.len())?;
-    Ok(json!({ "changes": edits }))
+    let named = Named::at(&opened, offset).ok_or("there is no name to rename here")?;
+    let packages = sharing::packages(workspace, path, &named);
+    let files = files(workspace, &packages, &old)?;
+    let before = workspace.unsaved();
+    let mut renamed = Renamed {
+        workspace,
+        asked: path,
+        old: &old,
+        new,
+        after: before.clone(),
+        before,
+        places: BTreeMap::new(),
+    };
+    for (path, file) in &files {
+        let (text, places) = file.renamed(new);
+        renamed.after.insert(path.clone(), text);
+        renamed.places.insert(path.clone(), places);
+    }
+    for package in &packages {
+        renamed.check(package)?;
+    }
+    let edits = files.iter().map(|(path, file)| {
+        let edits = file.places.iter();
+        let edits = edits
+            .map(|&at| json!({ "range": file.text.range(at), "newText": file.written(at, new) }));
+        (uri_of(path), edits.collect())
+    });
+    Ok(json!({ "changes": edits.collect::<serde_json::Map<_, Value>>() }))
 }
 
 fn check_name(old: &str, new: &str) -> Result<(), String> {
@@ -116,34 +129,90 @@ fn check_name(old: &str, new: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The places that write `old`. A name that an import gives, as in
-/// `{area: cells}`, is another.
-fn places(analysis: &Analysis, found: &[Within<Span>], old: &str) -> Places {
-    let mut places = Places::new();
-    for module in analysis.survey.modules() {
-        let within = found.iter().filter(|found| found.module == module.id);
-        let mut spans: Vec<Span> = within.map(|found| found.at).collect();
-        let source = analysis.survey.source(module.id).text();
-        spans.retain(|at| at.text(source) == old);
-        if spans.is_empty() {
-            continue;
+type Files = BTreeMap<PathBuf, File>;
+
+/// The files where some package writes `old`, and means what is renamed. A name
+/// that an import gives it, as in `{area: cells}`, is another.
+fn files(workspace: &Workspace, packages: &[Package], old: &str) -> Result<Files, String> {
+    let mut files = Files::new();
+    for named in packages.iter().filter_map(|package| package.named.as_ref()) {
+        for Within { module, at } in named.places(true) {
+            if at.text(named.analysis.survey.source(module).text()) != old {
+                continue;
+            }
+            let module = named.analysis.survey.module(module);
+            if !files.contains_key(&module.path) {
+                let file = File::of(workspace, module);
+                let file = file.ok_or_else(|| changed(workspace, &module.path))?;
+                files.insert(module.path.clone(), file);
+            }
+            let file = files.get_mut(&module.path).expect("it was just added");
+            let (start, end) = bounds(at);
+            // An editor may not say that a file on disk has changed.
+            if file.text.as_str().get(start..end) != Some(old) {
+                return Err(changed(workspace, &module.path));
+            }
+            file.places.insert(at);
         }
-        spans.sort_unstable();
-        spans.dedup();
+    }
+    Ok(files)
+}
+
+fn changed(workspace: &Workspace, path: &Path) -> String {
+    let path = workspace.shortened(path).display();
+    format!("`{path}` changed while it was analyzed")
+}
+
+/// A file to edit.
+struct File {
+    text: Rc<Text>,
+    /// Where the name is written.
+    places: BTreeSet<Span>,
+    shorthand: Shorthand,
+}
+
+impl File {
+    fn of(workspace: &Workspace, module: &LoadedModule) -> Option<Self> {
         let mut shorthand = Shorthand::default();
         for item in &module.syntax.items {
             shorthand.item(&module.syntax.tree, item);
         }
-        let place = |at| Place {
-            at,
-            is_shorthand: shorthand.0.contains(&at),
-        };
-        places.insert(module.path.clone(), spans.into_iter().map(place).collect());
+        Some(Self {
+            text: workspace.text(&module.path)?,
+            places: BTreeSet::new(),
+            shorthand,
+        })
     }
-    places
+
+    /// What replaces the name at `at`.
+    fn written(&self, at: Span, new: &str) -> String {
+        if self.shorthand.0.contains(&at) {
+            format!("{}: {new}", at.text(self.text.as_str()))
+        } else {
+            new.to_owned()
+        }
+    }
+
+    /// The text with `new` at each place, and where each is then.
+    fn renamed(&self, new: &str) -> (String, Vec<Span>) {
+        let text = self.text.as_str();
+        let mut written = String::with_capacity(text.len());
+        let mut spans = Vec::new();
+        let mut from = 0;
+        for &at in &self.places {
+            let (start, end) = bounds(at);
+            written.push_str(&text[from..start]);
+            written.push_str(&self.written(at, new));
+            spans.push(Span::new(written.len() - new.len(), written.len()));
+            from = end;
+        }
+        written.push_str(&text[from..]);
+        (written, spans)
+    }
 }
 
-/// Where `{name}` is written in a record or its pattern.
+/// Where `{name}` is written in a record or its pattern, which stands for
+/// `{name: name}`.
 #[derive(Default)]
 struct Shorthand(Vec<Span>);
 
@@ -173,102 +242,135 @@ impl Visit for Shorthand {
     }
 }
 
-fn edits(opened: &Opened<'_>, places: &Places, new: &str) -> Result<Value, String> {
-    let mut changes = serde_json::Map::new();
-    for (path, places) in places {
-        let analysis = opened.analysis;
-        let module = analysis.module(path).ok_or("a file is no longer open")?;
-        let source = analysis.survey.source(module).text();
-        let mut edits = Vec::new();
-        for place in places {
-            let at = place.at;
-            let range = opened.range(Within { module, at });
-            let range = range.ok_or("a file changed while it was analyzed")?;
-            let text = place.written(source, new);
-            edits.push(json!({ "range": range, "newText": text }));
-        }
-        let uri = crate::paths::uri_of(path);
-        changes.insert(uri, Value::Array(edits));
-    }
-    Ok(Value::Object(changes))
+/// The editor's files as they would be renamed.
+struct Renamed<'a> {
+    workspace: &'a mut Workspace,
+    /// The file that the editor asks from.
+    asked: &'a Path,
+    old: &'a str,
+    new: &'a str,
+    before: OpenFiles,
+    after: OpenFiles,
+    /// Where the new name is in each file.
+    places: BTreeMap<PathBuf, Vec<Span>>,
 }
 
-impl Place {
-    fn written(self, source: &str, new: &str) -> String {
-        if self.is_shorthand {
-            format!("{}: {new}", self.at.text(source))
+impl Renamed<'_> {
+    /// Checks one package as it would be renamed.
+    fn check(&mut self, package: &Package) -> Result<(), String> {
+        let Self { old, new, .. } = *self;
+        let after = self.workspace.error(&package.root, self.after.clone());
+        if let Some(after) = after {
+            let before = self.workspace.error(&package.root, self.before.clone());
+            let Some(before) = before else {
+                let (path, line) = place_of(&after, &package.root);
+                let place = self.place(&path, line);
+                let message = after.message;
+                return Err(format!("`{new}` cannot be used {place}: {message}"));
+            };
+            if !self.is_known(package) {
+                let (path, line) = place_of(&before, &package.root);
+                let place = self.shown(&path, line);
+                let message = before.message;
+                return Err(format!(
+                    "`{old}` cannot be renamed while `{place}` has an error: {message}"
+                ));
+            }
+        }
+        package
+            .named
+            .as_ref()
+            .map_or(Ok(()), |named| self.check_meaning(&package.root, named))
+    }
+
+    /// Whether the package's survey says what each use of the old name means,
+    /// though the package has an error.
+    fn is_known(&self, package: &Package) -> bool {
+        package.modules.iter().all(|path| {
+            let Some(text) = self.workspace.text(path) else {
+                return false;
+            };
+            let text = text.as_str();
+            let Ok(tokens) = lex(text) else {
+                return false;
+            };
+            let mut written = tokens.iter().filter(|token| token.text(text) == self.old);
+            let uses = package.named.as_ref().and_then(|named| {
+                let module = named.analysis.module(path)?;
+                Some(&named.analysis.survey.names(module)?.uses)
+            });
+            written.all(|token| {
+                uses.is_some_and(|uses| uses.iter().any(|found| found.span == token.span()))
+            })
+        })
+    }
+
+    /// Checks that each place means the one thing, and nothing else does.
+    fn check_meaning(&mut self, root: &Path, named: &Named) -> Result<(), String> {
+        let after = self.workspace.analyze(root, self.after.clone());
+        let after = after.ok_or_else(|| self.clash(root))?;
+        let mut meant = None;
+        for (path, spans) in &self.places {
+            // Not every package has every file.
+            if named.analysis.module(path).is_none() {
+                continue;
+            }
+            let module = after.module(path);
+            let uses = module.and_then(|module| Some(&after.survey.names(module)?.uses));
+            let uses = uses.ok_or_else(|| self.clash(path))?;
+            for &span in spans {
+                let found = uses.iter().find(|found| found.span == span);
+                let found = found.ok_or_else(|| self.clash(path))?.meaning;
+                if found != *meant.get_or_insert(found) {
+                    return Err(self.clash(path));
+                }
+            }
+        }
+        let Some(meant) = meant else {
+            return Ok(());
+        };
+        let home = &named.analysis.survey.module(named.home).path;
+        let home = after.module(home).ok_or_else(|| self.clash(home))?;
+        let counted = |analysis: &Analysis, home, meaning| {
+            let mut count = BTreeMap::<PathBuf, usize>::new();
+            for found in analysis.uses(home, meaning) {
+                let path = analysis.survey.module(found.module).path.clone();
+                *count.entry(path).or_default() += 1;
+            }
+            count
+        };
+        let before = counted(&named.analysis, named.home, named.meaning);
+        let after = counted(&after, home, meant);
+        let more = after
+            .iter()
+            .find(|&(path, count)| before.get(path) != Some(count));
+        more.map_or(Ok(()), |(path, _)| Err(self.clash(path)))
+    }
+
+    fn clash(&self, path: &Path) -> String {
+        let place = self.place(path, None);
+        format!("`{}` already means something else {place}", self.new)
+    }
+
+    /// `here` for the file that the editor asks from.
+    fn place(&self, path: &Path, line: Option<usize>) -> String {
+        if path == self.asked {
+            "here".to_owned()
         } else {
-            new.to_owned()
+            format!("in `{}`", self.shown(path, line))
         }
     }
-}
 
-/// The error of a checked package, or of a compiler that panicked.
-fn error(checked: Option<Checked>) -> Option<String> {
-    let Some(checked) = checked else {
-        return Some("the compiler panicked".to_owned());
-    };
-    let mut found = checked.diagnostics.into_iter();
-    let error = found.find(|found| found.severity == Severity::Error)?;
-    Some(error.message)
-}
-
-/// Analyzes the package as it would be renamed, where `uses` places mean what
-/// is renamed.
-fn check_renamed(
-    workspace: &mut Workspace,
-    path: &Path,
-    places: &Places,
-    new: &str,
-    uses: usize,
-) -> Result<(), String> {
-    let root = workspace.root_of(path);
-    let unsaved = workspace.unsaved();
-    let mut renamed = OpenFiles::clone(&unsaved);
-    let mut expected = Vec::new();
-    for (path, places) in places {
-        let text = unsaved.get(path).cloned();
-        let text = text.or_else(|| std::fs::read_to_string(path).ok());
-        let text = text.ok_or_else(|| format!("cannot read `{}`", path.display()))?;
-        let (written, spans) = replaced(&text, places, new);
-        expected.extend(spans.into_iter().map(|at| (path.clone(), at)));
-        renamed.insert(path.clone(), written);
-    }
-    let before = error(workspace.check(&root, unsaved));
-    if let (None, Some(error)) = (before, error(workspace.check(&root, renamed.clone()))) {
-        return Err(format!("`{new}` cannot be used here: {error}"));
-    }
-    let renamed = workspace.analyze(&root, renamed);
-    let renamed = renamed.ok_or_else(|| format!("`{new}` cannot be used here"))?;
-    let clash = || format!("`{new}` already means something else here");
-    let (first, at) = expected.first().ok_or_else(clash)?;
-    let meaning = |path: &Path, at: Span| {
-        let names = renamed.survey.names(renamed.module(path)?)?;
-        let mut uses = names.uses.iter();
-        Some(uses.find(|found| found.span == at)?.meaning)
-    };
-    let meant = meaning(first, *at).ok_or_else(clash)?;
-    let is_same = |(path, at): &(PathBuf, Span)| meaning(path, *at) == Some(meant);
-    let module = renamed.module(first).ok_or_else(clash)?;
-    if expected.iter().all(is_same) && renamed.uses(module, meant).len() == uses {
-        Ok(())
-    } else {
-        Err(clash())
+    fn shown(&self, path: &Path, line: Option<usize>) -> String {
+        let path = self.workspace.shortened(path).display();
+        line.map_or_else(|| path.to_string(), |line| format!("{path}:{line}"))
     }
 }
 
-/// `text` with `new` at each place, and where each is then.
-fn replaced(text: &str, places: &[Place], new: &str) -> (String, Vec<Span>) {
-    let mut written = String::with_capacity(text.len());
-    let mut spans = Vec::new();
-    let mut from = 0;
-    for place in places {
-        let (start, end) = bounds(place.at);
-        written.push_str(&text[from..start]);
-        written.push_str(&place.written(text, new));
-        spans.push(Span::new(written.len() - new.len(), written.len()));
-        from = end;
-    }
-    written.push_str(&text[from..]);
-    (written, spans)
+/// The file and line of an error of the package at `root`.
+fn place_of(error: &Diagnostic, root: &Path) -> (PathBuf, Option<usize>) {
+    error.location().map_or_else(
+        || (root.to_owned(), None),
+        |location| (canonical(&location.path), Some(location.line)),
+    )
 }

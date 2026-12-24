@@ -129,10 +129,10 @@ pub(crate) fn references(
     with_declarations: bool,
 ) -> Option<Value> {
     let named = Named::at(&workspace.opened(path)?, offset)?;
-    let packages = sharing::packages(workspace, &named);
+    let packages = sharing::packages(workspace, path, &named);
     // Packages share modules, and each says the same of those.
     let mut found = BTreeMap::new();
-    for named in packages {
+    for named in packages.into_iter().filter_map(|package| package.named) {
         let analysis = &named.analysis;
         for within in named.places(with_declarations) {
             let path = &analysis.survey.module(within.module).path;

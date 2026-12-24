@@ -10,7 +10,9 @@ use std::rc::Rc;
 use faun_frontend::diagnostic::Location;
 use faun_frontend::packages::{OpenFiles, Packages, resolve_open};
 use faun_frontend::survey::{Survey, survey};
-use faun_frontend::{Diagnostic, ModuleId, Platform, built_in_shown, standard_path};
+use faun_frontend::{
+    Diagnostic, ModuleId, Platform, built_in_shown, check_package_using, standard_path,
+};
 use faun_lint::Lint;
 use faun_syntax::Span;
 use rustc_hash::FxHashMap as HashMap;
@@ -206,6 +208,16 @@ impl Workspace {
         self.downloaded
             .iter()
             .any(|folder| path.starts_with(folder))
+    }
+
+    /// `path` from the editor's folder that it is in.
+    pub(crate) fn shortened<'a>(&self, path: &'a Path) -> &'a Path {
+        let shorter = self
+            .folders
+            .iter()
+            .filter_map(|folder| path.strip_prefix(folder).ok());
+        let shortest = shorter.min_by_key(|path| path.as_os_str().len());
+        shortest.unwrap_or(path)
     }
 
     /// The path a compile gives the file at `path`.
@@ -408,6 +420,17 @@ impl Workspace {
         let roots = urls.filter_map(|used| packages.root(&used.written)?.parent());
         self.downloaded.extend(roots.map(paths::canonical));
         Ok(packages)
+    }
+
+    /// The error that keeps the package at `root` from compiling, with `open`
+    /// in place of the files the editor has.
+    pub(crate) fn error(&mut self, root: &Path, open: OpenFiles) -> Option<Diagnostic> {
+        let checked = caught(|| {
+            let packages = self.resolve(root, open)?;
+            check_package_using(root, &self.options.platform, packages)
+        });
+        let panicked = || Err(Diagnostic::new("the compiler panicked"));
+        checked.unwrap_or_else(panicked).err()
     }
 
     /// What `faun check` and `faun-lint` say of the package at `root`. None

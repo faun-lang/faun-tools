@@ -270,8 +270,7 @@ impl<W: Write> Server<W> {
             "textDocument/signatureHelp" => completion::signature(workspace, path, cursor?),
             "textDocument/rename" => {
                 let new = parameters["newName"].as_str().unwrap_or_default();
-                let offset = workspace.opened(path)?.offset(&parameters["position"])?;
-                let renamed = rename::rename(workspace, path, offset, new);
+                let renamed = rename::rename(workspace, path, cursor?, new);
                 return Some(renamed.map_err(rejected));
             }
             "textDocument/references" => {
