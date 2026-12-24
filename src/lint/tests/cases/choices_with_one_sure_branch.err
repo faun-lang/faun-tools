@@ -1,0 +1,42 @@
+lint: one branch of this `if` is only `False`
+ --> choices_with_one_sure_branch.fn:4:27
+  |
+4 | is_lit(facing, others) -> if facing > 0 then !others.contains(facing) else False
+  |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `facing > 0 & !others.contains(facing)`
+
+lint: one branch of this `if` is only `True`
+ --> choices_with_one_sure_branch.fn:7:26
+  |
+7 | is_open(forced, door) -> if forced then True else door is Ok(0)
+  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `forced | door is Ok(0)`
+
+lint: one branch of this `if` is only `False`
+  --> choices_with_one_sure_branch.fn:10:19
+   |
+10 | counted(found) -> if found is Ok(n) then n > 3 else False
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `found is Ok(n) & n > 3`
+
+lint: one branch of this `if` is only `False`
+  --> choices_with_one_sure_branch.fn:13:24
+   |
+13 | ready(a, b, c) -> a & (if b & a then c else False)
+   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `b & a & c`
+
+lint: one branch of this `if` is only `False`
+  --> choices_with_one_sure_branch.fn:16:20
+   |
+16 | negated(a, b) -> !(if a then b else False)
+   |                    ^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `a & b`
+
+error: the package has 5 lints
+  = help: pass `--fix` to fix all

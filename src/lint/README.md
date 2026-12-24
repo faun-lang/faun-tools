@@ -13,7 +13,7 @@ the formatter's.
 | ---------------------- | ----------------------------------------------------- | --------------------------------- | -------------------------------------- |
 | `negated_comparison`   | `!(a == b)`                                           | `a != b`                          | one operator says it                   |
 | `boolean_comparison`   | `test == True`                                        | `test`                            | a `Bool` is already a test             |
-| `boolean_choice`       | `if test then True else False`                        | `test`                            | the same, with `is` for a match        |
+| `boolean_choice`       | `if a then True else False`, `if a then b else False` | `a`, `a & b`                      | the same, with `is` for a match        |
 | `named_operator`       | `test.not()`, `Nat.shift_left(1, n)`                  | `!test`, `1 << n`                 | an operator is read faster             |
 | `literal_alternatives` | `k == 0 \| k == 4 \| k == 9`                          | `k is (0 \| 4 \| 9)`              | the value is named once                |
 | `range_test`           | `n >= 1 & n <= 9`                                     | `n is 1..9`                       | the two ends stand side by side        |

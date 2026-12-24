@@ -558,6 +558,19 @@ impl<'a> Facts<'a> {
         }
     }
 
+    /// How tightly tests joined with `op` in the place of `expr` are bound,
+    /// which need no parentheses beside another `op`.
+    pub(crate) fn joined_by(&self, expr: ExprId, op: BinaryOp) -> Level {
+        let is_beside = self.parent(expr).is_some_and(
+            |parent| matches!(self.kind(parent), ExprKind::Binary { op: found, .. } if found == op),
+        );
+        if is_beside {
+            Level::Test
+        } else {
+            Level::Connective
+        }
+    }
+
     /// `text`, which binds as tightly as `level`, written in the place of
     /// `expr`.
     pub(crate) fn in_place(&self, expr: ExprId, text: String, level: Level) -> String {

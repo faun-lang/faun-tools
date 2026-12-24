@@ -49,7 +49,9 @@ pub(super) fn boolean_comparison(facts: &Facts<'_>, expr: ExprId) -> Option<Find
 pub(super) fn boolean_choice(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     match facts.kind(expr) {
         ExprKind::If { condition, yes, no } => {
-            let (yes, no) = (facts.boolean(yes)?, facts.boolean(no)?);
+            let (Some(yes), Some(no)) = (facts.boolean(yes), facts.boolean(no)) else {
+                return joined(facts, expr);
+            };
             let message = "this `if` returns what its condition is".to_owned();
             let finding = facts.tested(expr, message, condition, yes);
             (yes != no).then(|| after_others(facts, expr, finding))
@@ -88,6 +90,43 @@ fn after_others(facts: &Facts<'_>, expr: ExprId, finding: Finding) -> Finding {
         fix: Some(edits),
         ..finding
     }
+}
+
+/// `if test then other else False` is `test & other`, and
+/// `if test then True else other` is `test | other`.
+fn joined(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let ExprKind::If { condition, yes, no } = facts.kind(expr) else {
+        return None;
+    };
+    let (op, sign, right, word) = if facts.boolean(no) == Some(false) {
+        (BinaryOp::And, "&", yes, "False")
+    } else if facts.boolean(yes) == Some(true) {
+        (BinaryOp::Or, "|", no, "True")
+    } else {
+        return None;
+    };
+    // Beside `&` or `|`, only the same one needs no parentheses.
+    let is_plain = |side| {
+        !facts.has_effect(side)
+            && match facts.kind(side) {
+                ExprKind::Binary { op: found, .. } if Level::of(found) == Level::Connective => {
+                    found == op
+                }
+                _ => facts.level(side) != Level::Whole,
+            }
+    };
+    let text = format!("{} {sign} {}", facts.text(condition), facts.text(right));
+    if is_further(facts, expr)
+        || !is_plain(condition)
+        || !is_plain(right)
+        || text.contains('?')
+        || text.starts_with('-')
+        || !facts.fits(facts.span(expr), &text)
+    {
+        return None;
+    }
+    let message = format!("one branch of this `if` is only `{word}`");
+    Some(facts.replaced(expr, message, text, facts.joined_by(expr, op)))
 }
 
 /// `value is (pattern then True _ then False)` is `value is pattern`.
