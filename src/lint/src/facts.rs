@@ -499,6 +499,12 @@ impl<'a> Facts<'a> {
             .is_some_and(|name| types.contains(&name))
     }
 
+    pub(crate) fn is_number(&self, ty: Ty) -> bool {
+        let is_float = matches!(ty.view(), View::Named(name, _)
+            if matches!(self.standard(name), Some("F32" | "F64")));
+        is_float || self.is_integer(ty)
+    }
+
     pub(crate) fn is_natural(&self, expr: ExprId) -> bool {
         matches!(self.ty(expr).map(Ty::view), Some(View::Named(name, _)) if self.standard(name) == Some("Nat"))
     }

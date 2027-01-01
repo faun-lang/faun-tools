@@ -1,0 +1,90 @@
+lint: `run.hits` is the old value of this field
+ --> a_field_computed_from_its_old_value.fn:6:27
+  |
+6 | counted(run, x) -> {hits: run.hits + 1, sum: run.sum + x.abs(), *run}
+  |                           ^^^^^^^^^^^^
+  |
+  = help: write `.add(1)`
+
+lint: `run.sum` is the old value of this field
+ --> a_field_computed_from_its_old_value.fn:6:46
+  |
+6 | counted(run, x) -> {hits: run.hits + 1, sum: run.sum + x.abs(), *run}
+  |                                              ^^^^^^^^^^^^^^^^^
+  |
+  = help: write `.add(x.abs())`
+
+lint: `run.seen` is the old value of this field
+ --> a_field_computed_from_its_old_value.fn:9:26
+  |
+9 | logged(run, n) -> {seen: run.seen.append(n).append(run.hits), hits: run.hits.add(n), *run}
+  |                          ^^^^^^^^
+  |
+  = help: write `.append(n).append(run.hits)`
+
+lint: `run.hits` is the old value of this field
+ --> a_field_computed_from_its_old_value.fn:9:69
+  |
+9 | logged(run, n) -> {seen: run.seen.append(n).append(run.hits), hits: run.hits.add(n), *run}
+  |                                                                     ^^^^^^^^
+  |
+  = help: write `.add(n)`
+
+lint: `run.seen` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:14:9
+   |
+14 |   seen: run.seen
+   |         ^^^^^^^^
+   |
+   = help: leave out `run.seen`
+
+lint: `m.cpu.pc` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:24:22
+   |
+24 | moved(m) -> {cpu.pc: m.cpu.pc + 2, runs: m.runs.map(|run| {hits: run.hits.max(1), *run}), *m}
+   |                      ^^^^^^^^^^^^
+   |
+   = help: write `.add(2)`
+
+lint: `m.runs` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:24:42
+   |
+24 | moved(m) -> {cpu.pc: m.cpu.pc + 2, runs: m.runs.map(|run| {hits: run.hits.max(1), *run}), *m}
+   |                                          ^^^^^^
+   |
+   = help: write `.map(|run| {hits: run.hits.max(1), *run})`
+
+lint: `run.hits` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:24:66
+   |
+24 | moved(m) -> {cpu.pc: m.cpu.pc + 2, runs: m.runs.map(|run| {hits: run.hits.max(1), *run}), *m}
+   |                                                                  ^^^^^^^^
+   |
+   = help: write `.max(1)`
+
+lint: `m.cpu.pc` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:27:25
+   |
+27 | nested(m) -> {cpu: {pc: m.cpu.pc.max(4), *m.cpu}, *m}
+   |                         ^^^^^^^^
+   |
+   = help: write `.max(4)`
+
+lint: `p.x` is the old value of this field
+  --> a_field_computed_from_its_old_value.fn:32:32
+   |
+32 | wrapped(Point(p)) -> Point({x: p.x.floor(), *p})
+   |                                ^^^
+   |
+   = help: write `.floor()`
+
+lint: this call of `mul` has an operator
+  --> a_field_computed_from_its_old_value.fn:45:44
+   |
+45 | named(thing, by) -> {at: thing.at + by, n: thing.n.mul(2), *thing}
+   |                                            ^^^^^^^^^^^^^^
+   |
+   = help: write `thing.n * 2`
+
+error: the package has 11 lints
+  = help: pass `--fix` to fix all

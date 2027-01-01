@@ -8,7 +8,7 @@ Ship : [Ship({name: Str, crew: Nat, cargo: Nat, port: Str})].(
 )
 
 renamed : (Boat, Str) -> Boat
-renamed(boat, name) -> {name, crew: boat.crew + 1, *boat}
+renamed(boat, name) -> {name, crew: .add(1), *boat}
 
 copied : Boat -> Boat
 copied(b) -> b

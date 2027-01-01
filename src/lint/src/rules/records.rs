@@ -1,6 +1,7 @@
-use faun_frontend::ast::{ExprId, ExprKind, Field, Pattern, PatternId};
+use faun_frontend::ast::{BinaryOp, ExprId, ExprKind, Field, Pattern, PatternId, Span};
 
 use super::Finding;
+use super::booleans::named_operator;
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -75,6 +76,83 @@ fn same_type(facts: &Facts<'_>, record: ExprId, base: ExprId) -> bool {
             if matches!(facts.kind(head), ExprKind::Name(name) if name.is_capitalised(facts.source)))
     });
     facts.ty(record) == Some(ty) || wrapped.is_some_and(|parent| facts.ty(parent) == Some(ty))
+}
+
+/// `{n: m.n.add(1), *m}` is `{n: .add(1), *m}`, and so is `{n: m.n + 1, *m}`.
+pub(super) fn old_value(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
+    let (base, field) = updated_field(facts, expr)?;
+    let message = format!("`{field}` is the old value of this field");
+    if let ExprKind::Binary {
+        op: BinaryOp::Add,
+        left,
+        right,
+    } = facts.kind(expr)
+    {
+        // A formula reads better with its operators.
+        let is_plain = facts.level(right) == Level::Postfix
+            && !matches!(facts.kind(right), ExprKind::Paren(_))
+            && !facts.reads(right, base.split('.').next()?);
+        if facts.text(left) != field || !is_plain || !facts.is_number(facts.ty(expr)?) {
+            return None;
+        }
+        let text = format!(".add({})", facts.text(right));
+        return Some(facts.replaced(expr, message, text, Level::Postfix));
+    }
+    let old = chain_start(facts, expr, &field)?;
+    let rest = facts.after(old, expr).text(facts.source);
+    let members = rest.trim_start();
+    if !members.starts_with('.') || named_operator(facts, expr).is_some() {
+        return None;
+    }
+    let start = facts.span(old).start;
+    let end = facts.span(expr).end - u32::try_from(members.len()).ok()?;
+    let help = if members.contains('\n') {
+        format!("leave out `{field}`")
+    } else {
+        format!("write `{members}`")
+    };
+    Some(Finding {
+        span: facts.span(old),
+        message,
+        help,
+        fix: Some(vec![Edit {
+            span: Span { start, end },
+            text: String::new(),
+        }]),
+    })
+}
+
+/// The `m` and the `m.n` of `{n: expr, *m}`.
+pub(super) fn updated_field<'a>(facts: &Facts<'a>, expr: ExprId) -> Option<(&'a str, String)> {
+    let ExprKind::Update(fields, base) = facts.kind(facts.parent(expr)?) else {
+        return None;
+    };
+    let tree = facts.tree();
+    let field = tree[fields].iter().find(|field| field.value == expr)?;
+    if field.reads_old || !is_path(facts, base) {
+        return None;
+    }
+    let base = facts.text(base);
+    let names = tree[field.path].iter().map(|name| name.text(facts.source));
+    let path: Vec<_> = std::iter::once(base).chain(names).collect();
+    Some((base, path.join(".")))
+}
+
+/// Where the chain of members `expr` reads `start`, which begins it.
+fn chain_start(facts: &Facts<'_>, expr: ExprId, start: &str) -> Option<ExprId> {
+    let (ExprKind::Member(inner, _)
+    | ExprKind::Try(inner)
+    | ExprKind::Method {
+        receiver: inner, ..
+    }) = facts.kind(expr)
+    else {
+        return None;
+    };
+    if facts.text(inner) == start {
+        Some(inner)
+    } else {
+        chain_start(facts, inner, start)
+    }
 }
 
 /// `{x, y: _, z: _}` is `{x, *}` where the type has the fields' names.

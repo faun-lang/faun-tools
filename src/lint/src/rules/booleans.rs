@@ -1,7 +1,9 @@
 use faun_frontend::ast::{Arm, BinaryOp, ExprId, ExprKind, Pattern, PatternId, UnaryOp};
 
 use super::Finding;
+use super::library::call;
 use super::operators::method_of_operator;
+use super::records::updated_field;
 use crate::facts::{Facts, Level};
 
 /// `!(a == b)` is `a != b`.
@@ -235,7 +237,12 @@ fn excludes(facts: &Facts<'_>, first: PatternId, second: PatternId) -> bool {
 pub(super) fn named_operator(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     named_by_type(facts, expr)
         .or_else(|| named_by_method(facts, expr))
-        .or_else(|| method_of_operator(facts, expr))
+        // `{n: m.n.add(1), *m}` is for a section.
+        .or_else(|| {
+            let is_added = call(facts, expr)?.name.text(facts.source) == "add";
+            let is_section = is_added && updated_field(facts, expr).is_some();
+            (!is_section).then(|| method_of_operator(facts, expr))?
+        })
 }
 
 const OPERATORS: &[(&str, &str, Level)] = &[

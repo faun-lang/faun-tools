@@ -36,6 +36,7 @@ the formatter's.
 | `same_definition`      | a function that another module also defines           | one of them, imported             | a change to one misses the other       |
 | `ignored_unit`         | `_ = check(order)?`                                   | `check(order)?`                   | there is nothing to ignore             |
 | `copied_fields`        | `{x: 0, y: p.y, z: p.z}`                              | `{x: 0, *p}`                      | what changes stands out                |
+| `old_value`            | `{hits: run.hits + 1, *run}`                          | `{hits: .add(1), *run}`           | the field is named once                |
 | `ignored_fields`       | `{x, y: _, z: _}` where the type is declared          | `{x, *}`                          | the type has the other names           |
 | `needless_rest`        | `[x, *_]`                                             | `[x, *]`                          | `*` alone ignores the rest             |
 | `repeated_field`       | `{x: x}`                                              | `{x}`                             | one name is enough                     |
@@ -73,6 +74,10 @@ a table in order stays in order.
 
 `named_operator` leaves a method that would need parentheses as an operator:
 `value.mul(10).add(digit)` stays a chain.
+
+`old_value` finds a chain of calls on the field's old value, and a `+` of a number.
+It leaves a formula such as `{x: p.x + p.vx * dt, *p}` with its operators, and
+`{left: run.left - 1, *run}` too.
 
 `plain_literal` asks the checker too, since only that knows what fixes a type.
 `faun_lint::plain_literals` has the package checked again with all of these
