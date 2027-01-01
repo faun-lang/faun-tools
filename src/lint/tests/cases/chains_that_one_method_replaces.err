@@ -278,7 +278,7 @@ lint: this `fold` makes a set of a list
    |
    = help: write `Set.of_list(names.map(.size()))`
 
-lint: this `concat` adds to a list written out
+lint: this list can be written out
   --> chains_that_one_method_replaces.fn:96:17
    |
 96 | framed(body) -> [1, 2].concat(body)

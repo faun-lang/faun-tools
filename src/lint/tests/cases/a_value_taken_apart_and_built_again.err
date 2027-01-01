@@ -1,18 +1,58 @@
 lint: this `Ok` wraps what `?` unwraps
- --> a_value_taken_apart_and_built_again.fn:4:17
+ --> a_value_taken_apart_and_built_again.fn:7:17
   |
-4 | parsed(text) -> Ok(Nat.from_str(text)?)
+7 | parsed(text) -> Ok(Nat.from_str(text)?)
   |                 ^^^^^^^^^^^^^^^^^^^^^^^
   |
   = help: write `Nat.from_str(text)`
 
 lint: each arm returns the value it matches
- --> a_value_taken_apart_and_built_again.fn:7:12
-  |
-7 | same(r) -> r is (
-  |            ^^^^^^
-  |
-  = help: write `r`
+  --> a_value_taken_apart_and_built_again.fn:10:12
+   |
+10 | same(r) -> r is (
+   |            ^^^^^^
+   |
+   = help: write `r`
 
-error: the package has 2 lints
+lint: this `Ok` wraps what `?` unwraps
+  --> a_value_taken_apart_and_built_again.fn:17:16
+   |
+17 | wider(text) -> Ok(Nat.from_str(text)?)
+   |                ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `Nat.from_str(text)`
+
+lint: each arm returns the value it matches
+  --> a_value_taken_apart_and_built_again.fn:20:50
+   |
+20 | widest(r, n) -> if n > 9 then Error(TooBig) else r is (
+   |                                                  ^^^^^^
+   |
+   = help: write `r`
+
+lint: this `Ok` wraps what the line before unwraps
+  --> a_value_taken_apart_and_built_again.fn:28:3
+   |
+28 |   n = Nat.from_str(trimmed)?
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: end with the `Result` itself
+
+lint: this `Ok` wraps what the line before unwraps
+  --> a_value_taken_apart_and_built_again.fn:33:16
+   |
+33 | pair(pairs) -> (
+   |                ^
+   |
+   = help: write `pairs.first()`
+
+lint: this `Ok` wraps what the line before unwraps
+  --> a_value_taken_apart_and_built_again.fn:44:3
+   |
+44 |   checked(m)?
+   |   ^^^^^^^^^^^
+   |
+   = help: end with the `Result` itself
+
+error: the package has 7 lints
   = help: pass `--fix` to fix all

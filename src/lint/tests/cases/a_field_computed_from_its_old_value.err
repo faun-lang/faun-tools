@@ -22,6 +22,14 @@ lint: `run.seen` is the old value of this field
   |
   = help: write `.append(n).append(run.hits)`
 
+lint: this list can be written out
+ --> a_field_computed_from_its_old_value.fn:9:26
+  |
+9 | logged(run, n) -> {seen: run.seen.append(n).append(run.hits), hits: run.hits.add(n), *run}
+  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: write `[*run.seen, n, run.hits]`
+
 lint: `run.hits` is the old value of this field
  --> a_field_computed_from_its_old_value.fn:9:69
   |
@@ -86,5 +94,5 @@ lint: this call of `mul` has an operator
    |
    = help: write `thing.n * 2`
 
-error: the package has 11 lints
+error: the package has 12 lints
   = help: pass `--fix` to fix all

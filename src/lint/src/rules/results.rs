@@ -1,10 +1,12 @@
-use faun_frontend::ast::{Arm, ExprId, ExprKind, Pattern, PatternId};
+use faun_frontend::ast::{Arm, ExprId, ExprKind, Pattern, PatternId, Span, Statement};
+use faun_frontend::check::{Ty, View};
 
 use super::Finding;
+use crate::Edit;
 use crate::facts::{Facts, Level};
 
-/// `Ok(x?)` where a function returns, and a match whose arms are their
-/// patterns, are the value itself.
+/// `Ok(x?)` where a function returns, in one line or in two, and a match whose
+/// arms are their patterns, are the value itself.
 pub(super) fn rebuilt_value(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     let tree = facts.tree();
     match facts.kind(expr) {
@@ -15,15 +17,16 @@ pub(super) fn rebuilt_value(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> 
             let ExprKind::Try(value) = facts.kind(argument) else {
                 return None;
             };
-            let same_type = facts.ty(expr) == facts.ty(value);
-            (facts.is_name(head, "Ok") && facts.returns(expr) && same_type).then(|| {
-                let message = "this `Ok` wraps what `?` unwraps".to_owned();
-                facts.replaced(expr, message, facts.text(value).to_owned(), Level::Postfix)
-            })
+            (facts.is_name(head, "Ok") && facts.returns(expr) && is_same(facts, expr, value)).then(
+                || {
+                    let message = "this `Ok` wraps what `?` unwraps".to_owned();
+                    facts.replaced(expr, message, facts.text(value).to_owned(), Level::Postfix)
+                },
+            )
         }
         ExprKind::Match(value, arms) => {
             let rebuilds = tree[arms].iter().all(|arm| is_rebuilt(facts, arm));
-            (rebuilds && facts.ty(expr) == facts.ty(value)).then(|| {
+            (rebuilds && is_same(facts, expr, value)).then(|| {
                 let message = "each arm returns the value it matches".to_owned();
                 facts.replaced(
                     expr,
@@ -32,6 +35,87 @@ pub(super) fn rebuilt_value(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> 
                     facts.level(value),
                 )
             })
+        }
+        ExprKind::Block(lines) => unwrapped(facts, expr, &tree[lines]),
+        _ => None,
+    }
+}
+
+/// `n = read(text)?` and then `Ok(n)` are `read(text)`, as are `check(n)?` and
+/// then `Ok({})`.
+fn unwrapped(facts: &Facts<'_>, block: ExprId, lines: &[Statement]) -> Option<Finding> {
+    let [others @ .., line, Statement::Value(last)] = lines else {
+        return None;
+    };
+    let (start, result) = wrapped_again(facts, *line, *last)?;
+    let text = facts.text(result);
+    if !facts.returns(block)
+        || !is_same(facts, *last, result)
+        // Such a line would go on from the one before.
+        || text.starts_with(['(', '[', '-', '='])
+    {
+        return None;
+    }
+    let message = "this `Ok` wraps what the line before unwraps".to_owned();
+    if others.is_empty() && !text.contains('\n') {
+        return Some(facts.replaced(block, message, text.to_owned(), Level::Postfix));
+    }
+    let span = start.through(facts.span(*last));
+    Some(Finding {
+        span,
+        message,
+        help: "end with the `Result` itself".to_owned(),
+        fix: Some(vec![Edit {
+            span,
+            text: text.to_owned(),
+        }]),
+    })
+}
+
+/// Where `line` starts, and the `Result` that it unwraps, if `last` is an `Ok` of
+/// the same value.
+fn wrapped_again(facts: &Facts<'_>, line: Statement, last: ExprId) -> Option<(Span, ExprId)> {
+    let tree = facts.tree();
+    let ExprKind::Call(head, arguments) = facts.kind(last) else {
+        return None;
+    };
+    let [wrapped] = tree[arguments] else {
+        return None;
+    };
+    let wrapped = facts.text(wrapped);
+    let (start, value, is_rebuilt) = match line {
+        Statement::Binding { pattern, value } => {
+            let span = tree[pattern].span();
+            let is_read = span.text(facts.source) == wrapped;
+            (span, value, is_read && builds(facts, pattern))
+        }
+        Statement::Value(value) => (facts.span(value), value, wrapped == "{}"),
+        _ => return None,
+    };
+    match facts.kind(value) {
+        ExprKind::Try(result) if is_rebuilt && facts.is_name(head, "Ok") => Some((start, result)),
+        _ => None,
+    }
+}
+
+/// Whether `value` can stand in the place of `expr`, which has its parts. What a
+/// function returns may have fewer errors than its type lists.
+fn is_same(facts: &Facts<'_>, expr: ExprId, value: ExprId) -> bool {
+    let [ty, given] = [expr, value].map(|expr| facts.ty(expr));
+    ty == given || (facts.returns(expr) && is_narrower(facts, ty, given) == Some(true))
+}
+
+fn is_narrower(facts: &Facts<'_>, ty: Option<Ty>, given: Option<Ty>) -> Option<bool> {
+    let ((ok, error), (given_ok, given_error)) = (parts(facts, ty?)?, parts(facts, given?)?);
+    let is_row = |ty: Ty| matches!(ty.view(), View::Variants(..));
+    Some(ok == given_ok && (error == given_error || (is_row(error) && is_row(given_error))))
+}
+
+/// The types in a `Result`, of its value and of its error.
+pub(super) fn parts(facts: &Facts<'_>, ty: Ty) -> Option<(Ty, Ty)> {
+    match ty.view() {
+        View::Named(name, &[ok, error]) if name == facts.checked.context.prelude.result => {
+            Some((ok, error))
         }
         _ => None,
     }

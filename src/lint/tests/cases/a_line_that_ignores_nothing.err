@@ -1,3 +1,11 @@
+lint: this test only asks whether `n` is a literal
+ --> a_line_that_ignores_nothing.fn:4:19
+  |
+4 | positive(n) -> if n == 0 then Error(Zero) else Ok({})
+  |                   ^^^^^^
+  |
+  = help: write a clause before this one, with `0` in the place of `n`
+
 lint: this line ignores a `{}`
  --> a_line_that_ignores_nothing.fn:8:3
   |
@@ -22,5 +30,5 @@ lint: this line ignores a `{}`
    |
    = help: remove the `_ =`
 
-error: the package has 3 lints
+error: the package has 4 lints
   = help: pass `--fix` to fix all

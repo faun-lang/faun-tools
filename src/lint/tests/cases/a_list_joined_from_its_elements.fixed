@@ -1,0 +1,72 @@
+export {
+  around, chained, closed, doubled, ended, fewer, folded, framed, fresh, led, longer,
+  one, opened, quoted, shown, spread, tripled, widened,
+}
+
+ended : List(Nat) -> List(Nat)
+ended(ns) -> [*ns, 1, 2]
+
+doubled : (List(Nat), Nat) -> List(Nat)
+doubled(ns, n) -> [*ns.drop(1), n, n + 1]
+
+quoted : Str -> List(U8)
+quoted(text) -> ['\\', '"', *text.to_utf8(), '"']
+
+led : List(Nat) -> List(Nat)
+led(ns) -> [1, 2, *ns].map(.add(1))
+
+framed : List(Nat) -> List(Nat)
+framed(ns) -> [0, *ns.reverse(), 9, 7, 8]
+
+spread : List(Nat) -> List(Nat)
+spread(ns) -> [*ns, 1, 2, 3]
+
+shown : List(Str) -> Str
+shown(lines) -> [*lines, "", "${lines.size()} lines"].join("\n")
+
+folded : List(Nat) -> List(Nat)
+folded(ns) -> ns.fold([], |all, n| [*all, n, n * 2])
+
+# One element has a method of its own.
+one : List(Nat) -> List(Nat)
+one(ns) -> ns.append(1).map(.add(1)).prepend(2)
+
+# A longer chain of joins reads well as it is.
+chained : (List(Nat), List(Nat)) -> List(Nat)
+chained(ns, others) -> ns.concat([1, 2]).concat(others)
+
+around : (List(Nat), List(Nat)) -> List(Nat)
+around(ns, others) -> ns.concat(others).append(1).append(2)
+
+# There is no list to name in a section.
+widened : {links: List(Nat), at: Nat} -> {links: List(Nat), at: Nat}
+widened(node) -> {links: .concat([1, 2]), *node}
+
+# What `prepend` adds comes after what may fail.
+opened : (List(Str), Str) -> Result(List(Nat), _)
+opened(names, other) ->
+  Ok(names.try_map(Nat.from_str)?.prepend(Nat.from_str(other)?).prepend(1))
+
+closed : (List(Str), Str) -> Result(List(Nat), _)
+closed(names, other) ->
+  Ok([*names.try_map(Nat.from_str)?, Nat.from_str(other)?, 1])
+
+# It would take more lines.
+longer : (List(Nat), Nat, Nat) -> List(Nat)
+longer(numbers, first, second) -> numbers.map(.add(first * second)).concat([
+  first * 100 + second, second * 100 + first
+])
+
+# Nothing is joined to a list written out.
+fresh : Nat -> List(Nat)
+fresh(n) -> [n].append(1).append(2)
+
+fewer : List(Nat) -> List(Nat)
+fewer(ns) -> ns.concat([])
+
+tripled : Str -> Str
+tripled(text) -> text.concat("a").concat("b")
+
+expect ended([0]) == [0, 1, 2] & doubled([4, 5], 6) == [5, 6, 7]
+expect quoted("a") == ['\\', '"', 'a', '"'] & led([3]) == [2, 3, 4]
+expect framed([1, 2]) == [0, 2, 1, 9, 7, 8] & spread([0]) == [0, 1, 2, 3]

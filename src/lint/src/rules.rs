@@ -3,6 +3,7 @@
 mod booleans;
 mod branches;
 mod callbacks;
+mod cases;
 mod chains;
 mod clauses;
 mod collections;
@@ -11,6 +12,7 @@ mod equality;
 mod failures;
 mod guards;
 mod library;
+mod lists;
 mod names;
 mod needless;
 mod numbers;

@@ -87,29 +87,15 @@ fn without_guard(facts: &Facts<'_>, case: &Case, guarded: Guarded) -> Option<Vec
 }
 
 /// A guard that tests one name, and the pattern that says the same.
-struct Guard<'a> {
-    name: Name,
-    pattern: &'a str,
+pub(super) struct Guard<'a> {
+    pub(super) name: Name,
+    pub(super) pattern: &'a str,
     /// The names the pattern binds.
     binds: Vec<&'a str>,
 }
 
 fn tested<'a>(facts: &Facts<'a>, condition: ExprId) -> Option<Guard<'a>> {
     match facts.bare(condition) {
-        ExprKind::Binary {
-            op: BinaryOp::Equal,
-            left,
-            right,
-        } => {
-            let ExprKind::Name(name) = facts.bare(left) else {
-                return None;
-            };
-            (is_literal(facts, right) && has_literal_patterns(facts, left)).then(|| Guard {
-                name,
-                pattern: facts.text(right),
-                binds: Vec::new(),
-            })
-        }
         ExprKind::Is(value, pattern) => {
             let ExprKind::Name(name) = facts.bare(value) else {
                 return None;
@@ -122,8 +108,36 @@ fn tested<'a>(facts: &Facts<'a>, condition: ExprId) -> Option<Guard<'a>> {
                 binds: names(facts, pattern),
             })
         }
-        _ => None,
+        _ => literal(facts, condition),
     }
+}
+
+/// The literal in `name == 0`, or the one that `name.is_empty()` tests for.
+pub(super) fn literal<'a>(facts: &Facts<'a>, condition: ExprId) -> Option<Guard<'a>> {
+    let condition = facts.tree().bare(condition);
+    let (value, pattern) = match facts.kind(condition) {
+        ExprKind::Binary {
+            op: BinaryOp::Equal,
+            left,
+            right,
+        } if is_literal(facts, right) && has_literal_patterns(facts, left) => {
+            (left, facts.text(right))
+        }
+        ExprKind::Method { receiver, .. } => match facts.called(condition)? {
+            "List.is_empty" => (receiver, "[]"),
+            "Str.is_empty" => (receiver, "\"\""),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let ExprKind::Name(name) = facts.bare(value) else {
+        return None;
+    };
+    Some(Guard {
+        name,
+        pattern,
+        binds: Vec::new(),
+    })
 }
 
 fn is_literal(facts: &Facts<'_>, expr: ExprId) -> bool {

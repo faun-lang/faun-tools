@@ -33,10 +33,9 @@ zero(n, other) if n == 0 then n + other
 zero(_, other) -> other
 
 step : Nat -> Nat
-step(n)
-  if n == 0 then 1
-  if n == 1 then 2
-  else 3
+step(0) -> 1
+step(1) -> 2
+step(_) -> 3
 
 widened : (Nat, Nat) -> Nat
 widened(n, m) if n == 0 & m == 0 then 1

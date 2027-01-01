@@ -6,6 +6,7 @@ use faun_frontend::check::{Ty, View};
 use super::Finding;
 use super::chains::constructor;
 use super::library::call;
+use super::results::parts;
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -98,7 +99,7 @@ fn is_only_error(facts: &Facts<'_>, result: ExprId, reason: &str) -> Option<bool
         }
         _ => None,
     };
-    let is_closed = only(error(facts, facts.ty(result)?)?) == Some(None);
+    let is_closed = only(parts(facts, facts.ty(result)?)?.1) == Some(None);
     // What a signature returns has room for more only where a caller joins it
     // to more, unless a parameter has the room too.
     let declared = || {
@@ -108,7 +109,7 @@ fn is_only_error(facts: &Facts<'_>, result: ExprId, reason: &str) -> Option<bool
         let View::Function(parameters, returned) = function.scheme.ty.view() else {
             return None;
         };
-        let rest = only(error(facts, returned)?)?;
+        let rest = only(parts(facts, returned)?.1)?;
         Some(rest.is_none_or(|rest| !parameters.iter().any(|&each| has(each, rest))))
     };
     Some(is_closed || declared() == Some(true))
@@ -117,16 +118,6 @@ fn is_only_error(facts: &Facts<'_>, result: ExprId, reason: &str) -> Option<bool
 /// Whether `part` is in `ty`.
 fn has(ty: Ty, part: Ty) -> bool {
     ty == part || ty.parts().into_iter().any(|inner| has(inner, part))
-}
-
-/// The error's type in a `Result`.
-fn error(facts: &Facts<'_>, ty: Ty) -> Option<Ty> {
-    match ty.view() {
-        View::Named(name, &[_, error]) if name == facts.checked.context.prelude.result => {
-            Some(error)
-        }
-        _ => None,
-    }
 }
 
 /// `Ok(Reads(read(xs)?))` is `read(xs).map(Reads)` where a function returns.
@@ -142,9 +133,7 @@ pub(super) fn mapped_success(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         return None;
     }
     let (result, change) = change(facts, changed)?;
-    // `?` can widen the error's type, and `map` keeps it.
-    let [before, after] = [result, expr].map(|expr| error(facts, facts.ty(expr)?));
-    if before? != after? || change.contains('\n') {
+    if change.contains('\n') {
         return None;
     }
     let text = format!("{}.map({change})", facts.at_least(result, Level::Postfix));

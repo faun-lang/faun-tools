@@ -1,4 +1,7 @@
-export {parsed, same, shown, counted}
+export {
+  checked, counted, described, later, noted, pair, paired, parsed, saved, same, shown,
+  strict, tested, wider, widest,
+}
 
 parsed : Str -> Result(Nat, _)
 parsed(text) -> Ok(Nat.from_str(text)?)
@@ -7,6 +10,39 @@ same : Result(Nat, Str) -> Result(Nat, Str)
 same(r) -> r is (
   Ok(n) then Ok(n)
   Error(reason) then Error(reason)
+)
+
+# A function can return a `Result` with fewer errors than it lists.
+wider : Str -> Result(Nat, [TooBig, Malformed, Missing])
+wider(text) -> Ok(Nat.from_str(text)?)
+
+widest : (Result(Nat, [Missing]), Nat) -> Result(Nat, [Missing, TooBig])
+widest(r, n) -> if n > 9 then Error(TooBig) else r is (
+  Ok(size) then Ok(size)
+  Error(Missing) then Error(Missing)
+)
+
+later : Str -> Result(Nat, [Malformed, TooBig])
+later(text) -> (
+  trimmed = text.trim()
+  n = Nat.from_str(trimmed)?
+  Ok(n)
+)
+
+pair : List((Nat, Nat)) -> Result((Nat, Nat), _)
+pair(pairs) -> (
+  (a, b) = pairs.first()?
+  Ok((a, b))
+)
+
+checked : Nat -> Result({}, [TooBig])
+checked(n) -> if n > 9 then Error(TooBig) else Ok({})
+
+saved : (Nat, Nat) -> Result({}, [TooBig])
+saved(n, m) -> (
+  checked(n)?
+  checked(m)?
+  Ok({})
 )
 
 # These change the type or the value.
@@ -21,3 +57,44 @@ counted(text) -> (
   n = Ok(Nat.from_str(text)?)
   n.map(.add(1))
 )
+
+described : Str -> Result(Nat, _)
+described(text) -> (
+  n = Nat.from_str(text)?
+  Ok(n + 1)
+)
+
+paired : List((Nat, Nat)) -> Result((Nat, Nat), _)
+paired(pairs) -> (
+  (a, b) = pairs.first()?
+  Ok((b, a))
+)
+
+noted : Str -> Result({}, _)
+noted(text) -> (
+  _ = Nat.from_str(text)?
+  Ok({})
+)
+
+# The block is not what the function returns, and `?` leaves the function.
+strict : Str -> Result(Nat, _)
+strict(text) -> (
+  kept = (
+    n = Nat.from_str(text)?
+    Ok(n)
+  )
+  kept.map(.add(1))
+)
+
+# An argument has exactly the type that is asked for.
+tested : Result(Nat, [Missing]) -> Nat
+tested(r) -> sized(r is (
+  Ok(n) then Ok(n)
+  Error(Missing) then Error(Missing)
+))
+
+sized : Result(Nat, [Missing, TooBig]) -> Nat
+sized(r) -> r.ok_or(0)
+
+expect wider("x") == Error(Malformed) & widest(Error(Missing), 1) == Error(Missing)
+expect later(" 4 ") == Ok(4) & pair([(1, 2)]) == Ok((1, 2)) & saved(1, 20) == Error(TooBig)

@@ -7,7 +7,7 @@ use faun_frontend::ast::{
 use faun_frontend::check::Ty;
 use faun_frontend::typed::ExprKind as TypedKind;
 
-use super::{Finding, equality, guards, walks};
+use super::{Finding, cases, equality, guards, walks};
 use crate::Edit;
 use crate::facts::Facts;
 
@@ -33,17 +33,22 @@ impl Group<'_> {
 pub(super) fn all(facts: &Facts<'_>) -> Vec<(&'static str, Finding)> {
     let mut found = Vec::new();
     for group in groups(facts) {
-        let cases: Vec<_> = group
+        let written: Vec<_> = group
             .clauses
             .iter()
             .map(|clause| Case::of(clause))
             .collect();
-        let joined = same_result(facts, &cases, "clauses").into_iter();
+        let joined = same_result(facts, &written, "clauses").into_iter();
         found.extend(joined.map(|finding| ("same_result", finding)));
-        let guarded = cases
+        let guarded = written
             .iter()
             .filter_map(|case| guards::literal_guard(facts, case));
         found.extend(guarded.map(|finding| ("literal_guard", finding)));
+        let tested = group
+            .clauses
+            .iter()
+            .filter_map(|clause| cases::literal_branch(facts, clause));
+        found.extend(tested.map(|finding| ("literal_guard", finding)));
         found.extend(walks::written_walk(facts, &group).map(|finding| ("written_walk", finding)));
         let equals = equality::written_equals(facts, &group);
         found.extend(equals.map(|finding| ("written_equals", finding)));

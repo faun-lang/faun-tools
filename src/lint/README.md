@@ -18,13 +18,13 @@ the formatter's.
 | `literal_alternatives` | `k == 0 \| k == 4 \| k == 9`                          | `k is (0 \| 4 \| 9)`              | the value is named once                |
 | `range_test`           | `n >= 1 & n <= 9`                                     | `n is 1..9`                       | the two ends stand side by side        |
 | `tested_tuple`         | `(p, q) is (Ok(x), Ok(y))`                            | `p is Ok(x) & q is Ok(y)`         | each value stands beside its pattern   |
-| `literal_guard`        | `f(b, d) if d == 0 then b`                            | `f(b, 0) -> b`                    | the pattern shows the case             |
+| `literal_guard`        | `f(b, d) if d == 0 then b`, `f(b, d) -> if d == 0 …`  | `f(b, 0) -> b`                    | the pattern shows the case             |
 | `same_result`          | `f(23) -> Busy`, then `f(24) -> Busy`                 | `f(23 \| 24) -> Busy`             | the result is written once             |
 | `needless_lambda`      | `\|x\| f(x)`, `\|x\| x.size()`                        | `f`, `.size()`                    | the parameter's name adds nothing      |
 | `library_method`       | `xs.map(f).flatten()`, `xs.size() == 0`               | `xs.flat_map(f)`, `xs.is_empty()` | the name says what the calls add up to |
 | `written_walk`         | `f([], s) -> s`, `f([x, *xs], s) -> f(xs, s + x)`     | `xs.fold(s, Nat.add)`             | the name says what the clauses do      |
 | `written_equals`       | an `equals` that compares each field                  | its signature alone               | a new field cannot be left out         |
-| `rebuilt_value`        | `Ok(x?)`, a match that returns its value              | `x`                               | nothing is changed                     |
+| `rebuilt_value`        | `Ok(x?)`, `n = x?` then `Ok(n)`, such a match         | `x`                               | nothing is changed                     |
 | `passed_error`         | `Error(e) then Error(e)`                              | `?` or `map`                      | only the other case is left to read    |
 | `replaced_error`       | `x is Ok(n) else return Error(Missing)`               | `n = x.set_error(Missing)?`       | only the new error is left to read     |
 | `mapped_success`       | `Ok(Price(parse(text)?))`                             | `parse(text).map(Price)`          | nothing is unwrapped to be wrapped     |
@@ -65,6 +65,17 @@ however alike they look.
 `xs.keep_if(p).first()` and `xs.find(p)` have different errors, so it needs an
 `ok_or` or a test that drops the error. Of equal keys, `sort_on(k).last()` is
 the last and `max_on(k)` the first.
+
+It writes a list out where `concat` adds several elements, or where two or more
+calls of `append` and `prepend` do: `[*xs, a, b]` for `xs.append(a).append(b)`.
+It leaves a chain that joins more than one list, and one that would take more lines.
+
+`literal_guard` also finds the test where it is the first `if` of a clause, or its
+first early return, and then writes a clause for the literal before the others. A
+parameter that a clause no longer reads becomes `_`.
+
+`rebuilt_value` and `mapped_success` know that a function can return a `Result` with
+fewer errors than its signature lists, so `Ok(x?)` is not needed to add one.
 
 `same_result` joins cases only where the function then has that result once, so
 a table in order stays in order.

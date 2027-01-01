@@ -5,6 +5,7 @@ use super::Finding;
 use super::callbacks::passable;
 use super::chains::{chain, folded, tested};
 use super::collections::{collection, is_value, negated};
+use super::lists::written_out;
 use crate::Edit;
 use crate::facts::{Facts, Level};
 
@@ -18,6 +19,7 @@ pub(super) fn library_method(facts: &Facts<'_>, expr: ExprId) -> Option<Finding>
         .or_else(|| prefix(facts, expr))
         .or_else(|| repeated(facts, expr))
         .or_else(|| collection(facts, expr))
+        .or_else(|| written_out(facts, expr))
         .or_else(|| slice(facts, expr))
         .or_else(|| distance(facts, expr))
 }

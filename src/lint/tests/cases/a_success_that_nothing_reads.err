@@ -14,4 +14,21 @@ lint: every `Ok` of `crewed` has `True`, which nothing reads
    |
    = help: return `Ok({})`, and callers can leave out the `_ =`
 
-error: the package has 2 lints
+lint: this test only asks whether `seats` is a literal
+  --> a_success_that_nothing_reads.fn:12:6
+   |
+12 |   if seats == 0 return Error(NoSeat(name))
+   |      ^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `seats`
+
+lint: this test only asks whether `n` is a literal
+  --> a_success_that_nothing_reads.fn:29:19
+   |
+29 | exported(n) -> if n == 0 then Error(Zero) else Ok(0)
+   |                   ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+error: the package has 4 lints
+  = help: pass `--fix` to fix 2

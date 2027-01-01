@@ -1,0 +1,138 @@
+lint: this test only asks whether `b` is a literal
+ --> a_first_test_of_a_literal.fn:7:21
+  |
+7 | divided(a, b) -> if b == 0 then a else divided(b, a % b)
+  |                     ^^^^^^
+  |
+  = help: write a clause before this one, with `0` in the place of `b`
+
+lint: this test only asks whether `at` is a literal
+  --> a_first_test_of_a_literal.fn:11:6
+   |
+11 |   if at == 0 then Error(OutOfBounds)
+   |      ^^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `at`
+
+lint: this test only asks whether `ns` is a literal
+  --> a_first_test_of_a_literal.fn:15:22
+   |
+15 | sum(ns, start) -> if ns.is_empty() then start else (
+   |                      ^^^^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `[]` in the place of `ns`
+
+lint: this test only asks whether `exponent` is a literal
+  --> a_first_test_of_a_literal.fn:22:6
+   |
+22 |   if exponent == 0 return result
+   |      ^^^^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `exponent`
+
+lint: this test only asks whether `times` is a literal
+  --> a_first_test_of_a_literal.fn:29:6
+   |
+29 |   if times == 0 return n
+   |      ^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `times`
+
+lint: this test only asks whether `byte` is a literal
+  --> a_first_test_of_a_literal.fn:35:6
+   |
+35 |   if byte == '\n' then "newline"
+   |      ^^^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `'\n'` in the place of `byte`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:41:6
+   |
+41 |   if n == 0 then "none"
+   |      ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+lint: this test only asks whether `name` is a literal
+  --> a_first_test_of_a_literal.fn:45:22
+   |
+45 | labelled(name) -> if name.is_empty() then "nobody" else name.trim()
+   |                      ^^^^^^^^^^^^^^^
+   |
+   = help: write a clause before this one, with `""` in the place of `name`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:49:6
+   |
+49 |   if n == 0 then "none"
+   |      ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:54:27
+   |
+54 | tagged(Ok(size), n) -> if n == 3 then size else n
+   |                           ^^^^^^
+   |
+   = help: write a clause before this one, with `3` in the place of `n`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:55:32
+   |
+55 | tagged(Error(reason), n) -> if n == 3 then 0 else reason.size()
+   |                                ^^^^^^
+   |
+   = help: write a clause before this one, with `3` in the place of `n`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:59:25
+   |
+59 | fields({x, y}, n) -> if n == 0 then x else x + y + n
+   |                         ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+lint: this test only asks whether `n` is a literal
+  --> a_first_test_of_a_literal.fn:63:6
+   |
+63 |   if n == 0 return (if high then "ZERO" else "zero")
+   |      ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+lint: one branch of this `if` is only `True`
+  --> a_first_test_of_a_literal.fn:98:13
+   |
+98 | small(n) -> if n == 0 then True else n > 7
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `n == 0 | n > 7`
+
+lint: this choice is a `Bool` as a number
+   --> a_first_test_of_a_literal.fn:101:12
+    |
+101 | ends(n) -> if n == 0 then 1 else 0
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `(n == 0).to_nat()`
+
+lint: this guard only tests what `name` is
+   --> a_first_test_of_a_literal.fn:104:17
+    |
+104 | called(name) if name.is_empty() then 0
+    |                 ^^^^^^^^^^^^^^^
+    |
+    = help: write `""` in the place of `name`
+
+lint: this test only asks whether `m` is a literal
+   --> a_first_test_of_a_literal.fn:109:20
+    |
+109 | opened(n, m) -> if m == 0 then 2 else n + m
+    |                    ^^^^^^
+    |
+    = help: write a clause before this one, with `0` in the place of `m`
+
+error: the package has 17 lints
+  = help: pass `--fix` to fix 16

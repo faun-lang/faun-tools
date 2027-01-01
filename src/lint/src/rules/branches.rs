@@ -212,7 +212,7 @@ fn is_arm(facts: &Facts<'_>, expr: ExprId) -> bool {
 }
 
 /// `text` with each line after the first moved `columns` to the left.
-fn dedented(text: &str, columns: usize) -> String {
+pub(super) fn dedented(text: &str, columns: usize) -> String {
     let spaces = " ".repeat(columns);
     let mut lines = text.split('\n');
     let mut moved = lines.next().unwrap_or_default().to_owned();
