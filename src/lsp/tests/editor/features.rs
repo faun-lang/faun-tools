@@ -136,10 +136,11 @@ export {Shape.*, area, largest}
 
 # A shape on a grid.
 Shape : [Square(Nat), Oblong(Nat, Nat)].(
-# How many cells it covers.
-size : Shape -> Nat
-size(Square(side)) -> side * side
-size(Oblong(width, height)) -> width * height)
+  # How many cells it covers.
+  size : Shape -> Nat
+  size(Square(side)) -> side * side
+  size(Oblong(width, height)) -> width * height
+)
 
 unit = Square(1)
 
@@ -356,7 +357,7 @@ fn symbols_are_listed() {
     let folds = client
         .request("textDocument/foldingRange", &document)
         .unwrap();
-    let area = json!({ "startLine": 15, "endLine": 19 });
+    let area = json!({ "startLine": 16, "endLine": 20 });
     assert!(folds.as_array().unwrap().contains(&area), "{folds}");
 }
 

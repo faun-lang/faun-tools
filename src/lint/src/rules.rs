@@ -62,6 +62,7 @@ const EXPR_RULES: &[(&str, ExprRule)] = &[
     ("named_effect", effects::named_effect),
     ("ignored_unit", effects::ignored_unit),
     ("copied_fields", records::copied_fields),
+    ("old_value", records::old_value),
     ("repeated_field", needless::repeated_field),
     ("interpolated_text", strings::interpolated_text),
     ("needless_interpolation", needless::needless_interpolation),

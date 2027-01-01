@@ -68,7 +68,7 @@ fn compares_all(facts: &Facts<'_>, data: &DataDecl, clauses: &[&Clause]) -> Opti
 /// Whether both parameters are written as the type itself.
 fn is_derivable(facts: &Facts<'_>, signature: &SignatureDecl, data: &DataDecl) -> bool {
     let word = data.name.text(facts.source);
-    facts.tree()[signature.parameters].iter().all(|&parameter| {
+    facts.tree()[signature.ty.parameters].iter().all(|&parameter| {
         matches!(facts.tree()[parameter], Type::Named { name, .. } if name.text(facts.source) == word)
     })
 }

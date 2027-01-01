@@ -1,0 +1,50 @@
+export {Point, Run, Shift, counted, logged, called, moved, nested, wrapped, left, named, unlike}
+
+Run = {hits: Nat, sum: F64, seen: List(Nat), done: Bool}
+
+counted : (Run, F64) -> Run
+counted(run, x) -> {hits: .add(1), sum: .add(x.abs()), *run}
+
+logged : (Run, Nat) -> Run
+logged(run, n) -> {seen: .append(n).append(run.hits), hits: .add(n), *run}
+
+# A chain over lines, with what else reads the record.
+called : Run -> Result(Run, [OutOfBounds])
+called(run) -> Ok({
+  seen: .map(|n| n * 2)
+    .append(run.seen.get(0)?),
+  hits: run.seen.size(),
+  *run,
+})
+
+Machine = {cpu: {pc: Nat, zero: Bool}, runs: List(Run)}
+
+moved : Machine -> Machine
+moved(m) -> {cpu.pc: .add(2), runs: .map(|run| {hits: .max(1), *run}), *m}
+
+nested : Machine -> Machine
+nested(m) -> {cpu: {pc: .max(4), *m.cpu}, *m}
+
+Point : {x: F64, y: F64}
+
+wrapped : Point -> Point
+wrapped(Point(p)) -> Point({x: .floor(), *p})
+
+# An operator other than `+` reads better, and so does a formula.
+left : (Run, F64) -> Run
+left(run, dt) -> {hits: run.hits - 1, sum: run.sum + dt * 2.0, done: !run.done, *run}
+
+Shift : Nat.(
+  add : (Shift, Shift) -> Shift
+  add(Shift(a), Shift(b)) -> Shift(a + b)
+)
+
+# So does the `+` of another type, and a method that has an operator.
+named : ({at: Shift, n: Nat}, Shift) -> {at: Shift, n: Nat}
+named(thing, by) -> {at: thing.at + by, n: thing.n * 2, *thing}
+
+# These read another field, another record, or no old value, or are short already.
+unlike : (Run, Run) -> Run
+unlike(run, other) -> {
+  hits: run.seen.size(), seen: other.seen.append(1), done: .not(), *run
+}
