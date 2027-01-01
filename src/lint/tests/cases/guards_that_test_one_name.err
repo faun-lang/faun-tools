@@ -70,5 +70,13 @@ lint: this guard only tests what `found` is
    |
    = help: write `Ok(n)` in the place of `found`
 
-error: the package has 9 lints
+lint: this test only asks whether `n` is a literal
+  --> guards_that_test_one_name.fn:38:6
+   |
+38 |   if n == 0 then 1
+   |      ^^^^^^
+   |
+   = help: write a clause before this one, with `0` in the place of `n`
+
+error: the package has 10 lints
   = help: pass `--fix` to fix all

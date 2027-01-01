@@ -1,7 +1,8 @@
 export {closed!, counted, logged!, sent, stored}
 
 positive : Nat -> Result({}, [Zero])
-positive(n) -> if n == 0 then Error(Zero) else Ok({})
+positive(0) -> Error(Zero)
+positive(_) -> Ok({})
 
 stored : (Nat, Nat) -> Result(Nat, _)
 stored(n, m) -> (

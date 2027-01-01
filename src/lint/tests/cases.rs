@@ -82,17 +82,17 @@ fn a_function_in_two_modules_is_found_once() {
     // `doubled` is too short to tell, and `closed` answers otherwise.
     let other = "export {area, closed, doubled}\n\n\
         area : (Nat, Nat) -> Str\n\
-        area(width, height) -> if width == 0 then \"flat\" else \"${width * height + 1} tiles\"\n\n\
+        area(width, height) -> if width < 1 then \"flat\" else \"${width * height + 1} tiles\"\n\n\
         closed : (Nat, Nat) -> Str\n\
-        closed(from, to) -> if from == 0 then \"shut\" else \"${from * to + 2} hours\"\n\n\
+        closed(from, to) -> if from < 1 then \"shut\" else \"${from * to + 2} hours\"\n\n\
         doubled : Nat -> Nat\n\
         doubled(n) -> n * 2\n";
     let main = "import other {area, closed, doubled}\n\n\
         export {shown}\n\n\
         covered : (Nat, Nat) -> Str\n\
-        covered(a, b) -> if a == 0 then \"flat\" else \"${a * b + 1} tiles\"\n\n\
+        covered(a, b) -> if a < 1 then \"flat\" else \"${a * b + 1} tiles\"\n\n\
         opened : (Nat, Nat) -> Str\n\
-        opened(from, to) -> if from == 0 then \"shut\" else \"${from * to + 1} hours\"\n\n\
+        opened(from, to) -> if from < 1 then \"shut\" else \"${from * to + 1} hours\"\n\n\
         twice : Nat -> Nat\n\
         twice(n) -> n * 2\n\n\
         shown : (Nat, Nat) -> List(Str)\n\

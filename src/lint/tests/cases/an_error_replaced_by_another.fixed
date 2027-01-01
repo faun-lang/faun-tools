@@ -100,7 +100,8 @@ placed : Str -> Result(Parcel, [Malformed])
 placed(text) -> Nat.from_str(text).map(Parcel)
 
 marked : Str -> Result([Some(Nat), None], [Malformed])
-marked(text) -> if text == "-" then Ok(None) else Nat.from_str(text).map(Some)
+marked("-") -> Ok(None)
+marked(text) -> Nat.from_str(text).map(Some)
 
 called : Str -> Result(Parcel, [Malformed])
 called(text) -> Nat.from_str(text).map(doubled)
@@ -114,10 +115,11 @@ borrowed(text, by) -> placed(text).map(.scaled(by + 1).total())
 quiet : Str -> Result(Int, [Malformed])
 quiet(text) -> Nat.from_str(text).map(Nat.to_int)
 
-# `?` widens the error, a second value, or a change with no name.
+# The function lists more errors.
 trusted : Result(Nat, [Malformed]) -> Result(Parcel, [Malformed, TooBig])
-trusted(count) -> Ok(Parcel(count?))
+trusted(count) -> count.map(Parcel)
 
+# A second value, or a change with no name.
 wrapped : (Str, Str) -> Result((Nat, Nat, Nat), [Malformed])
 wrapped(text, other) -> (
   pair = both(text, other)?

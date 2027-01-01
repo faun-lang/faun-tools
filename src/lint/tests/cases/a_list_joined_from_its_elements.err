@@ -1,0 +1,74 @@
+lint: this list can be written out
+ --> a_list_joined_from_its_elements.fn:7:14
+  |
+7 | ended(ns) -> ns.concat([1, 2])
+  |              ^^^^^^^^^^^^^^^^^
+  |
+  = help: write `[*ns, 1, 2]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:10:19
+   |
+10 | doubled(ns, n) -> ns.drop(1).append(n).append(n + 1)
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[*ns.drop(1), n, n + 1]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:13:17
+   |
+13 | quoted(text) -> text.to_utf8().prepend('"').prepend('\\').append('"')
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `['\\', '"', *text.to_utf8(), '"']`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:16:12
+   |
+16 | led(ns) -> [1, 2].concat(ns).map(.add(1))
+   |            ^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[1, 2, *ns]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:19:15
+   |
+19 | framed(ns) -> [0].concat(ns.reverse()).append(9).concat([7, 8])
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[0, *ns.reverse(), 9, 7, 8]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:22:15
+   |
+22 | spread(ns) -> ns
+   |               ^^
+   |
+   = help: write `[*ns, 1, 2, 3]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:28:17
+   |
+28 | shown(lines) -> lines.append("").append("${lines.size()} lines").join("\n")
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[*lines, "", "${lines.size()} lines"]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:31:36
+   |
+31 | folded(ns) -> ns.fold([], |all, n| all.append(n).append(n * 2))
+   |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[*all, n, n * 2]`
+
+lint: this list can be written out
+  --> a_list_joined_from_its_elements.fn:55:6
+   |
+55 |   Ok(names.try_map(Nat.from_str)?.append(Nat.from_str(other)?).append(1))
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = help: write `[*names.try_map(Nat.from_str)?, Nat.from_str(other)?, 1]`
+
+error: the package has 9 lints
+  = help: pass `--fix` to fix all

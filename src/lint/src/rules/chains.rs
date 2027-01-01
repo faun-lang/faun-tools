@@ -63,7 +63,6 @@ pub(super) fn chain(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
         .or_else(|| absent(facts, expr))
         .or_else(|| twice_negated(facts, expr))
         .or_else(|| end(facts, expr))
-        .or_else(|| copied(facts, expr))
         .or_else(|| collected(facts, expr))
         .or_else(|| two_parts(facts, expr))
 }
@@ -377,35 +376,6 @@ fn end(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
     };
     let message = format!("this `get` reads the {method} element");
     Some(rewritten(facts, expr, &get, message, format!("{method}()")))
-}
-
-/// `[a, b].concat(xs)` is `[a, b, *xs]`.
-fn copied(facts: &Facts<'_>, expr: ExprId) -> Option<Finding> {
-    let tree = facts.tree();
-    let concat = call(facts, expr)?;
-    let [added] = tree[concat.arguments] else {
-        return None;
-    };
-    let ExprKind::List(elements, None) = facts.kind(concat.receiver) else {
-        return None;
-    };
-    // A longer chain of joins reads well as it is.
-    let goes_on = facts.parent(expr).is_some_and(
-        |parent| matches!(facts.kind(parent), ExprKind::Method { receiver, .. } if receiver == expr),
-    );
-    let list = facts.text(concat.receiver);
-    if facts.called(expr)? != "List.concat"
-        || elements.is_empty()
-        || goes_on
-        || list.contains('\n')
-        || facts.level(added) != Level::Postfix
-        || matches!(facts.kind(added), ExprKind::List(..))
-    {
-        return None;
-    }
-    let text = format!("{}, *{}]", list.strip_suffix(']')?, facts.text(added));
-    let message = "this `concat` adds to a list written out".to_owned();
-    Some(facts.replaced(expr, message, text, Level::Postfix))
 }
 
 /// `xs.fold(Set.empty, |set, x| set.insert(x))` is `Set.of_list(xs)`.

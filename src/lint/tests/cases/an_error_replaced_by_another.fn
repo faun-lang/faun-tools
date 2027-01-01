@@ -114,10 +114,11 @@ borrowed(text, by) -> Ok(placed(text)?.scaled(by + 1).total())
 quiet : Str -> Result(Int, [Malformed])
 quiet(text) -> Ok(Nat.to_int(Nat.from_str(text)?))
 
-# `?` widens the error, a second value, or a change with no name.
+# The function lists more errors.
 trusted : Result(Nat, [Malformed]) -> Result(Parcel, [Malformed, TooBig])
 trusted(count) -> Ok(Parcel(count?))
 
+# A second value, or a change with no name.
 wrapped : (Str, Str) -> Result((Nat, Nat, Nat), [Malformed])
 wrapped(text, other) -> (
   pair = both(text, other)?

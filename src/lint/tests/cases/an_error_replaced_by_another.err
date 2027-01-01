@@ -70,6 +70,14 @@ lint: this `Ok` wraps a change to what `?` unwraps
     |
     = help: write `Nat.from_str(text).map(Parcel)`
 
+lint: this test only asks whether `text` is a literal
+   --> an_error_replaced_by_another.fn:103:20
+    |
+103 | marked(text) -> if text == "-" then Ok(None) else Ok(Some(Nat.from_str(text)?))
+    |                    ^^^^^^^^^^^
+    |
+    = help: write a clause before this one, with `"-"` in the place of `text`
+
 lint: this `Ok` wraps a change to what `?` unwraps
    --> an_error_replaced_by_another.fn:103:51
     |
@@ -102,5 +110,13 @@ lint: this `Ok` wraps a change to what `?` unwraps
     |
     = help: write `Nat.from_str(text).map(Nat.to_int)`
 
-error: the package has 13 lints
+lint: this `Ok` wraps a change to what `?` unwraps
+   --> an_error_replaced_by_another.fn:119:19
+    |
+119 | trusted(count) -> Ok(Parcel(count?))
+    |                   ^^^^^^^^^^^^^^^^^^
+    |
+    = help: write `count.map(Parcel)`
+
+error: the package has 15 lints
   = help: pass `--fix` to fix all

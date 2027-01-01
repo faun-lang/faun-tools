@@ -1,0 +1,114 @@
+export {
+  before, called, counted, divided, ends, fields, halved, kind, labelled, loud, named,
+  nearest, opened, power, reads, scaled, size, small, stepped, sum, tagged, zero,
+}
+
+divided : (Nat, Nat) -> Nat
+divided(a, b) -> if b == 0 then a else divided(b, a % b)
+
+before : (List(U8), Nat) -> Result(U8, [OutOfBounds])
+before(bytes, at) ->
+  if at == 0 then Error(OutOfBounds)
+  else bytes.get(at - 1)
+
+sum : (List(Nat), Nat) -> Nat
+sum(ns, start) -> if ns.is_empty() then start else (
+  first = ns.first().ok_or(0)
+  sum(ns.drop(1), start + first)
+)
+
+power : (Nat, Nat, Nat) -> Nat
+power(result, base, exponent) -> (
+  if exponent == 0 return result
+  result = if exponent % 2 == 1 then result * base else result
+  power(result, base * base, exponent / 2)
+)
+
+halved : (Nat, Nat) -> Nat
+halved(n, times) -> (
+  if times == 0 return n
+  halved(n / 2, times - 1)
+)
+
+kind : U8 -> Str
+kind(byte)
+  if byte == '\n' then "newline"
+  if byte.is_ascii_digit() then "digit"
+  else "other"
+
+stepped : Nat -> Str
+stepped(n)
+  if n == 0 then "none"
+  else "some"
+
+labelled : Str -> Str
+labelled(name) -> if name.is_empty() then "nobody" else name.trim()
+
+counted : Nat -> Str
+counted(n) ->
+  if n == 0 then "none"
+  if n == 1 then "one"
+  else "${n}"
+
+tagged : (Result(Nat, Str), Nat) -> Nat
+tagged(Ok(size), n) -> if n == 3 then size else n
+tagged(Error(reason), n) -> if n == 3 then 0 else reason.size()
+
+# Leaving out a field is a choice of its own.
+fields : ({x: Nat, y: Nat}, Nat) -> Nat
+fields({x, y}, n) -> if n == 0 then x else x + y + n
+
+loud : (Nat, Bool) -> Str
+loud(n, high) -> (
+  if n == 0 return (if high then "ZERO" else "zero")
+  word = if high then "MANY" else "many"
+  "${word} ${n}"
+)
+
+# The result reads it, another test is first, or it is no parameter.
+zero : Nat -> Nat
+zero(n) -> if n == 0 then n else n * 2
+
+nearest : (Nat, Nat) -> Nat
+nearest(n, m) -> (
+  if n == m return 1
+  if m == 0 return 2
+  n + m
+)
+
+named : (Nat, Nat) -> Str
+named(n, limit) -> if n == limit then "last" else "${n}"
+
+reads : Result(Nat, Str) -> Nat
+reads(Ok(n)) -> if n == 0 then 5 else n
+reads(Error(_)) -> 9
+
+size : Nat -> Nat
+size(n) -> (
+  half = n / 2
+  if half == 0 then 1 else half
+)
+
+# A float equals more than a pattern matches.
+scaled : F64 -> F64
+scaled(x) -> if x == 0.0 then 1.0 else x
+
+# These have a shorter form.
+small : Nat -> Bool
+small(n) -> if n == 0 then True else n > 7
+
+ends : Nat -> Nat
+ends(n) -> if n == 0 then 1 else 0
+
+called : Str -> Nat
+called(name) if name.is_empty() then 0
+called(name) -> name.size()
+
+opened : (Nat, Nat) -> Nat
+opened(n, _) if n > 3 then 1
+opened(n, m) -> if m == 0 then 2 else n + m
+
+expect divided(12, 18) == 6 & before([7], 1) == Ok(7) & sum([1, 2], 3) == 6
+expect power(1, 3, 5) == 243 & halved(8, 2) == 2 & kind('\n') == "newline" & kind('4') == "digit"
+expect stepped(0) == "none" & stepped(4) == "some" & labelled("") == "nobody" & counted(1) == "one"
+expect tagged(Ok(8), 3) == 8 & tagged(Error("ab"), 1) == 2 & loud(0, True) == "ZERO" & loud(2, False) == "many 2"
