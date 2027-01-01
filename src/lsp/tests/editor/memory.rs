@@ -27,8 +27,9 @@ pair(first) -> (
 )
 
 main!(host) -> (
-  count = host.stdin.read_text!().ok_or(\"\").size()
-  tree = grown(grown(Leaf, count), count)
+  keys = host.stdin.read_text!().ok_or(\"\").to_utf8().map(.to_nat())
+  count = keys.size()
+  tree = grown(keys.fold(Leaf, grown), count)
   written = \"${total(tree)}: ${raise(pair(count), count)}\"
   _ = host.stdout.write!(written.to_utf8())
   host.exit!(0)
@@ -65,7 +66,7 @@ Moves every number.";
         assert_eq!(hover("raise", index), raise, "{index}");
     }
     // The definition, each clause, and a call, which has no tags of its own.
-    for code in ["grown :", "grown(Leaf, key)", "grown(Node", "grown(grown"] {
+    for code in ["grown :", "grown(Leaf, key)", "grown(Node", "grown(keys"] {
         assert_eq!(hover(code, 0), GROWN, "{code}");
     }
     assert_eq!(

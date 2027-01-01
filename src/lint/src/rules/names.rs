@@ -50,7 +50,7 @@ impl Definition {
     fn signed(signature: &SignatureDecl, owner: Option<Name>) -> Self {
         Self {
             name: signature.name,
-            parameters: signature.parameters.len(),
+            parameters: signature.ty.parameters.len(),
             owner,
         }
     }
